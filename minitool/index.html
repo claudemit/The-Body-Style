@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f1f5">
+  <title>The Body Style</title>
+  <link rel="stylesheet" href="./assets/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>The Body Style</h1>
+    </header>
+    <div class="editor">
+      <section class="stage">
+        <canvas id="preview" aria-label="合成预览，可拖动水钻文字"></canvas>
+      </section>
+      <aside>
+        <div class="pair">
+          <label class="upload primary" id="uploadBtn">上传图片<input type="file" id="photo" accept="image/*" aria-label="上传图片"></label>
+          <button type="button" id="save" disabled>导出 PNG</button>
+        </div>
+
+        <fieldset class="field film-group">
+          <legend>胶片预设</legend>
+          <div class="presets">
+            <label class="preset"><input type="radio" name="film" value="none" checked><span class="pill">原图</span></label>
+            <label class="preset"><input type="radio" name="film" value="instax"><span class="pill">夜闪</span></label>
+            <label class="preset"><input type="radio" name="film" value="polaroid"><span class="pill">拍立得600</span></label>
+            <label class="preset"><input type="radio" name="film" value="cinestill"><span class="pill">烛光800T</span></label>
+          </div>
+        </fieldset>
+
+        <div class="pair">
+          <label><span>曝光度 <output id="evValue">0.0 EV</output></span><input id="ev" type="range" min="-2" max="2" step="0.1" value="0" disabled></label>
+          <label><span>色调 <output id="hueValue">0°</output></span><input id="hue" type="range" min="-180" max="180" step="1" value="0" disabled></label>
+        </div>
+
+        <div class="field">
+          <label for="words">水钻文字</label>
+          <div class="words-row">
+            <textarea id="words" rows="2" maxlength="100" spellcheck="false" autocapitalize="characters">THE
+BODY</textarea>
+            <button type="button" class="cross-btn" id="insertCross" title="插入拉丁十字 (U+271D)">
+              <span class="cross-sym" aria-hidden="true">✝</span>
+              <span>拉丁十字</span>
+            </button>
+          </div>
+          <div class="checks">
+            <label class="check"><input id="uppercase" type="checkbox" checked><span>转大写</span></label>
+            <label class="check"><input id="fitWidth" type="checkbox" checked><span>适配宽</span></label>
+            <button type="button" class="mini" id="center">文字居中</button>
+            <button type="button" class="mini" id="rotate">旋转90°</button>
+          </div>
+        </div>
+
+        <fieldset class="field color-group">
+          <legend>水钻颜色</legend>
+          <div class="radios">
+            <label class="radio" title="水晶"><input type="radio" name="color" value="clear" aria-label="水晶" checked><span class="chip"><span class="swatch swatch-clear"></span></span></label>
+            <label class="radio" title="冰蓝"><input type="radio" name="color" value="blue" aria-label="冰蓝"><span class="chip"><span class="swatch swatch-blue"></span></span></label>
+            <label class="radio" title="粉红"><input type="radio" name="color" value="pink" aria-label="粉红"><span class="chip"><span class="swatch swatch-pink"></span></span></label>
+            <label class="radio" title="琥珀"><input type="radio" name="color" value="amber" aria-label="琥珀"><span class="chip"><span class="swatch swatch-amber"></span></span></label>
+            <label class="radio" title="彩虹"><input type="radio" name="color" value="rainbow" aria-label="彩虹"><span class="chip"><span class="icon" aria-hidden="true">🌈</span></span></label>
+          </div>
+        </fieldset>
+
+        <label><span>字号 <output id="sizeValue">39%</output></span><input id="size" type="range" min="15" max="85" step="1" value="39"></label>
+        <label><span>钻石大小 <output id="diamValue">70%</output></span><input id="diam" type="range" min="45" max="105" step="1" value="70"></label>
+        <label><span>钻距微调 <output id="pitchValue">113%</output></span><input id="pitch" type="range" min="84" max="140" step="1" value="113"></label>
+
+        <label>字形检查
+          <select id="inspect">
+            <option value="stones" selected>只看水钻</option>
+            <option value="paths">排列路径</option>
+            <option value="gaps">漏钻与越界</option>
+            <option value="original">显示原字</option>
+          </select>
+        </label>
+
+        <small id="status" role="status">正在准备水钻画布…</small>
+      </aside>
+    </div>
+    <footer>
+      <small>字体 Old London · Dieter Steffmann。图片仅在当前设备本地处理。</small>
+    </footer>
+  </main>
+
+  <div id="exportSheet" class="modal-mask" role="dialog" aria-modal="true" aria-label="导出预览" hidden>
+    <div class="modal-card">
+      <img id="exportImage" alt="导出的水钻图片">
+      <div class="pair">
+        <button type="button" id="closeExport">返回编辑</button>
+        <button type="button" id="saveAlbum" class="primary">保存到相册</button>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="./assets/strokes.js"></script>
+  <script defer src="./assets/app.js"></script>
+</body>
+</html>

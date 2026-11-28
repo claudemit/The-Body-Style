@@ -17,7 +17,7 @@ dialog a{display:grid;place-items:center;background:#842657;color:white;border-r
 <fieldset class="field film-group"><legend>胶片预设</legend><div class="presets"><label class="preset"><input type="radio" name="film" value="none" checked><span class="pill">原图</span></label><label class="preset"><input type="radio" name="film" value="instax"><span class="pill">夜闪</span></label><label class="preset"><input type="radio" name="film" value="polaroid"><span class="pill">拍立得600</span></label><label class="preset"><input type="radio" name="film" value="cinestill"><span class="pill">烛光800T</span></label></div></fieldset>
 <div class="pair"><label><span>曝光度 <output id="evValue">0.0 EV</output></span><input id="ev" type="range" min="-2" max="2" step="0.1" value="0" disabled></label><label><span>色调 <output id="hueValue">0°</output></span><input id="hue" type="range" min="-180" max="180" step="1" value="0" disabled></label></div>
 <div class="field"><label for="words">水钻文字</label><div class="words-row"><textarea id="words" rows="2" maxlength="100" spellcheck="false" autocapitalize="characters">THE
-BODY</textarea><button type="button" class="cross-btn" id="insertCross" title="插入拉丁十字 (U+271D)"><span class="cross-sym" aria-hidden="true">✝</span><span>拉丁十字</span></button></div><div class="checks"><label class="check"><input id="uppercase" type="checkbox" checked>转大写</label><label class="check"><input id="fitWidth" type="checkbox" checked>字距适配宽度</label><button type="button" class="mini" id="center">文字居中</button><button type="button" class="mini" id="rotate">旋转90°</button></div></div>
+BODY</textarea><button type="button" class="cross-btn" id="insertCross" title="插入拉丁十字 (U+271D)"><span class="cross-sym" aria-hidden="true">✝</span><span>拉丁十字</span></button></div><div class="checks"><label class="check"><input id="uppercase" type="checkbox" checked>转大写</label><label class="check"><input id="fitWidth" type="checkbox" checked>适配宽</label><button type="button" class="mini" id="center">文字居中</button><button type="button" class="mini" id="rotate">旋转90°</button></div></div>
 <fieldset class="field color-group"><legend>水钻颜色</legend><div class="radios"><label class="radio" title="水晶"><input type="radio" name="color" value="clear" aria-label="水晶" checked><span class="chip"><span class="swatch" style="--c1:#fffdfa;--c2:#c3c0c5;--c3:#4d4a52"></span></span></label><label class="radio" title="冰蓝"><input type="radio" name="color" value="blue" aria-label="冰蓝"><span class="chip"><span class="swatch" style="--c1:#e3faff;--c2:#77c6ee;--c3:#1a3a73"></span></span></label><label class="radio" title="粉红"><input type="radio" name="color" value="pink" aria-label="粉红"><span class="chip"><span class="swatch" style="--c1:#ffe4ef;--c2:#f37aad;--c3:#7e1d4d"></span></span></label><label class="radio" title="琥珀"><input type="radio" name="color" value="amber" aria-label="琥珀"><span class="chip"><span class="swatch" style="--c1:#fff0c2;--c2:#f2a43b;--c3:#6b2d09"></span></span></label><label class="radio" title="彩虹"><input type="radio" name="color" value="rainbow" aria-label="彩虹"><span class="chip"><span class="icon" aria-hidden="true">🌈</span></span></label></div></fieldset>
 <label><span>字号 <output id="sizeValue">39%</output></span><input id="size" type="range" min="15" max="85" step="1" value="39"></label>
 <label><span>钻石大小 <output id="diamValue">70%</output></span><input id="diam" type="range" min="45" max="105" step="1" value="70"></label>
@@ -628,12 +628,16 @@ function orderedSpines(spines,pitch,tolerance=Math.min(6,pitch*.75)) {
       e=mates.get(e^1);
     }
     if(!path.length)return;
+    let arcLen=0;
+    for(let al=1;al<path.length;al++)arcLen+=lengthOf(path[al-1],path[al]);
     const widths=path.map(p=>p[2]).sort((a,b)=>a-b);
-    chains.push({...spines[start>>1],path,junctions,priority:widths[Math.floor((widths.length-1)*.65)]});
+    const baseWidth=widths[Math.floor((widths.length-1)*.65)]||0;
+    const lenWeight=Math.min(1,arcLen/Math.max(1,pitch*2.2));
+    chains.push({...spines[start>>1],path,junctions,arcLen,priority:baseWidth*(.35+.65*lenWeight)});
   }
   for(let e=0;e<2*paths.length;e++)if(!mates.has(e))follow(e);
   for(let i=0;i<paths.length;i++)follow(i*2);
-  return chains.sort((a,b)=>b.priority-a.priority || b.path.length-a.path.length);
+  return chains.sort((a,b)=>b.priority-a.priority || b.arcLen-a.arcLen);
 }
 
 // Segment intersection parameters, including an overlap between two collinear extensions.
@@ -653,16 +657,18 @@ function routeHit(a,b,c,d){
   const t=(dx*vy-dy*vx)/det,u=(dx*uy-dy*ux)/det;
   return t>=-1e-8&&t<=1+1e-8&&u>=-1e-8&&u<=1+1e-8?[Math.min(1,Math.max(0,t)),Math.min(1,Math.max(0,u))]:null;
 }
-function extendAndClip(routes,pitch,loops,contains){
+function extendAndClip(routes,pitch,loops,contains,radius){
   const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-  const work=routes.map(({path,priority})=>({path,priority,ends:[],cuts:new Map()}));
+  const pathArcLen=pts=>{let s=0;for(let k=1;k<pts.length;k++)s+=dist(pts[k-1],pts[k]);return s;};
+  const work=routes.map(({path,priority})=>({path,priority,ends:[]}));
   const tips=[],hits=[];
+  const tanLookback=Math.min(pitch*.9,6);
   work.forEach((r,id)=>{
     if(r.path.length<2||dist(r.path[0],r.path.at(-1))<.01)return;
     for(const side of [0,1]){
       const seq=side?r.path.slice().reverse():r.path,a=seq[0];
-      const b=seq.find(p=>dist(a,p)>=Math.min(pitch*.6,3))||seq.at(-1);
+      const b=seq.find(p=>dist(a,p)>=tanLookback)||seq.at(-1);
       const len=dist(a,b);if(!len)continue;
       const end=[a[0]+2*pitch*(a[0]-b[0])/len,a[1]+2*pitch*(a[1]-b[1])/len,a[2]];
       const tip={a,end,id,side,limit:1};tips.push(tip);r.ends[side]=tip;
@@ -684,34 +690,37 @@ function extendAndClip(routes,pitch,loops,contains){
     }
   }
   hits.sort((a,b)=>a.cost-b.cost);
-  for(const {t,k,other,u,r,j} of hits){
+  for(const {t,k,other,u} of hits){
     if(k>t.limit+1e-8||other&&u>other.limit+1e-8)continue;
     t.limit=k;
     if(other)other.limit=u;
-    if(r){if(!r.cuts.has(j))r.cuts.set(j,[]);r.cuts.get(j).push(u);}
   }
   const parts=[];
   for(const r of work){
-    let part=[];
+    const part=[];
     function add(p){if(!part.length||dist(part.at(-1),p)>1e-6)part.push(p);}
-    function flush(){if(part.length)parts.push({path:part,left:0,baseline:0});part=[];}
     if(r.ends[0])add(mix(r.ends[0].a,r.ends[0].end,r.ends[0].limit));
-    add(r.path[0]);
-    for(let j=1;j<r.path.length;j++){
-      for(const t of (r.cuts.get(j)||[]).sort((a,b)=>a-b)){
-        const p=mix(r.path[j-1],r.path[j],t);add(p);if(part.length>1){flush();add(p);}
-      }
-      add(r.path[j]);
-    }
+    for(let j=0;j<r.path.length;j++)add(r.path[j]);
     if(r.ends[1])add(mix(r.ends[1].a,r.ends[1].end,r.ends[1].limit));
-    flush();
+    if(part.length)parts.push({path:part,left:0,baseline:0});
   }
   const merged=orderedSpines(parts,pitch,.025);
   const borders=loops.flatMap(({pts})=>pts.slice(1).map((b,i)=>[pts[i],b]));
+  const minSpurLen=radius?Math.min(radius*.95,pitch*.4):0;
   const result=[];
   for(const r of merged){
     let path=[];
-    function flush(){if(path.length)result.push({...r,path,junctions:[]});path=[];}
+    function flush(){
+      if(!path.length)return;
+      const slen=pathArcLen(path);
+      if(path.length>=2&&slen>=minSpurLen){
+        const widths=path.map(p=>p[2]||0).sort((a,b)=>a-b);
+        const bw=widths[Math.floor((widths.length-1)*.65)]||0;
+        const lw=Math.min(1,slen/Math.max(1,pitch*2.2));
+        result.push({...r,path,junctions:[],arcLen:slen,priority:bw*(.35+.65*lw)});
+      }
+      path=[];
+    }
     if(r.path.length===1&&contains(...r.path[0]))path.push(r.path[0]);
     for(let i=1;i<r.path.length;i++){
       const a=r.path[i-1],b=r.path[i];if(dist(a,b)<1e-7)continue;
@@ -730,7 +739,7 @@ function extendAndClip(routes,pitch,loops,contains){
     }
     flush();
   }
-  return result;
+  return result.sort((a,b)=>b.priority-a.priority || b.arcLen-a.arcLen);
 }
 
 // Inset each original boundary along its inward normal. Opposing boundaries
@@ -862,24 +871,41 @@ function fontContours(alpha,w,h,spacing,spines,scale=0.95,paths=[]) {
   let max=0;
   for(let i=0;i<field.length;i++){field[i]=Math.max(0,field[i]-.5);max=Math.max(max,field[i]);}
   if(!max)return [];
-  // Leave extra clearance for the middle row through curved strokes.
-  const radius=max/3.8*scale, pitch=2*radius*1.20*spacing;
+  const radius=max/3.8*scale, diameter=2*radius, pitch=diameter*1.20*spacing;
   const points=[],bins=new Map();
+  function nearestDist(x,y,maxRange){
+    const bx=Math.floor(x/pitch),by=Math.floor(y/pitch);
+    const span=Math.max(1,Math.ceil(maxRange/pitch));
+    let best=Infinity;
+    for(let j=-span;j<=span;j++)for(let i=-span;i<=span;i++)
+      for(const [px,py] of bins.get((by+j)*w+bx+i)||[]){
+        const d=Math.hypot(x-px,y-py);
+        if(d<best)best=d;
+      }
+    return best;
+  }
   function place(x,y,r,minimum,clearance=.12){
     const bx=Math.floor(x/pitch),by=Math.floor(y/pitch);
-    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)
+    const span=Math.max(1,Math.ceil(Math.max(minimum,2*r+clearance)/pitch));
+    for(let j=-span;j<=span;j++)for(let i=-span;i<=span;i++)
       for(const [px,py,pr] of bins.get((by+j)*w+bx+i)||[])
         if(Math.hypot(x-px,y-py)<Math.max(minimum,r+pr+clearance))return false;
     const key=by*w+bx,point=[x,y,r];
     if(!bins.has(key))bins.set(key,[]);
     bins.get(key).push(point);points.push(point);return true;
   }
-  const outerLoops=preservedOutlines(alpha,w,h,radius+.25,2*radius);
+  function inInk(x,y,minField){
+    const ix=Math.floor(x),iy=Math.floor(y);
+    if(ix<0||ix>=w||iy<0||iy>=h)return false;
+    const idx=iy*w+ix;
+    if(alpha[idx*4+3]<64)return false;
+    return minField?field[idx]>=minField:true;
+  }
+  const outerLoops=preservedOutlines(alpha,w,h,radius+.25,diameter);
   for(const loop of outerLoops)paths.push({kind:"edge",pts:loop.pts});
-  for(const seat of settleOuterSeats(outerLoops,pitch,2*radius))place(...seat.p,radius,2*radius,0);
+  for(const seat of settleOuterSeats(outerLoops,pitch,diameter))place(...seat.p,radius,diameter,0);
   const sourceSpines=spines.length?spines:extractSpines(alpha,field,w,h);
   const routes=orderedSpines(sourceSpines,pitch);
-  const internal=[];
 
   const aligned=routes.map(({path:source,left,baseline,junctions,priority})=>{
     // Move the thinned centreline towards a transverse maximum of the distance field.
@@ -906,25 +932,97 @@ function fontContours(alpha,w,h,spacing,spines,scale=0.95,paths=[]) {
     }
     return inside;
   };
-  for(const {path,left,baseline} of extendAndClip(aligned,pitch,silhouette,contains)){
-    // Store geometric paths before sampling or performing any collision tests.
-    paths.push({kind:"ridge",pts:path.map(([x,y])=>[left+x,baseline+y])});
-    let travelled=0,next=0;
-    for(let i=0;i<path.length;i++){
-      const a=path[Math.max(0,i-1)],b=path[i];
-      const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
-      while(next<=travelled+length){
-        const t=length?(next-travelled)/length:0;
-        const x=left+a[0]+t*(b[0]-a[0]),y=baseline+a[1]+t*(b[1]-a[1]);
-        if(alpha[4*(Math.floor(y)*w+Math.floor(x))+3]>=64)internal.push([x,y]);
-        next+=pitch;
+  const clipped=extendAndClip(aligned,pitch,silhouette,contains,radius);
+
+  // Direction A: extract feasible arc intervals along each ridge (with subtle normal nudge)
+  // and place stones evenly centered inside each feasible interval.
+  const nudgeMags=[.14,.28,.40];
+  const ds=Math.max(.5,Math.min(1,radius*.25));
+  function samplePolyline(pts,arc,s){
+    let lo=1,hi=arc.length-1;
+    while(lo<hi){const mid=(lo+hi)>>1;if(arc[mid]<s)lo=mid+1;else hi=mid;}
+    const a=pts[lo-1],b=pts[lo],seg=arc[lo]-arc[lo-1]||1;
+    const t=Math.max(0,Math.min(1,(s-arc[lo-1])/seg));
+    const dx=b[0]-a[0],dy=b[1]-a[1],dl=Math.hypot(dx,dy)||1;
+    return {x:a[0]+t*dx,y:a[1]+t*dy,nx:-dy/dl,ny:dx/dl};
+  }
+  function evalRidgeSample(x,y,nx,ny,checkRange){
+    const d0=nearestDist(x,y,checkRange);
+    if(inInk(x,y,0)&&d0>=diameter)return {x,y,d:d0,ok:true};
+    for(const mag of nudgeMags){
+      const off=mag*radius;
+      let best=null;
+      for(const sgn of [-1,1]){
+        const cx=x+nx*off*sgn,cy=y+ny*off*sgn;
+        if(!inInk(cx,cy,radius*.80)||!contains(cx,cy))continue;
+        const dc=nearestDist(cx,cy,checkRange);
+        if(dc>=diameter&&(!best||dc>best.d))best={x:cx,y:cy,d:dc,ok:true};
       }
-      travelled+=length;
+      if(best)return best;
+    }
+    return {x,y,d:d0,ok:false};
+  }
+  for(const {path,left,baseline} of clipped){
+    const rPts=path.map(([x,y])=>[left+x,baseline+y]);
+    paths.push({kind:"ridge",pts:rPts});
+    if(!rPts.length)continue;
+    if(rPts.length===1){if(inInk(rPts[0][0],rPts[0][1],0))place(rPts[0][0],rPts[0][1],radius,diameter,0);continue;}
+    const rArc=[0];
+    for(let ai=1;ai<rPts.length;ai++)rArc.push(rArc[ai-1]+Math.hypot(rPts[ai][0]-rPts[ai-1][0],rPts[ai][1]-rPts[ai-1][1]));
+    const totalArc=rArc.at(-1);
+    if(totalArc<1e-4)continue;
+
+    const sampleCount=Math.max(2,Math.ceil(totalArc/ds)+1);
+    const samples=[];
+    for(let si=0;si<sampleCount;si++){
+      const sVal=si===sampleCount-1?totalArc:si*totalArc/(sampleCount-1);
+      const gp=samplePolyline(rPts,rArc,sVal);
+      const ev=evalRidgeSample(gp.x,gp.y,gp.nx,gp.ny,diameter);
+      samples.push({s:sVal,x:ev.x,y:ev.y,d:ev.d,ok:ev.ok});
+    }
+    let idx=0;
+    while(idx<samples.length){
+      while(idx<samples.length&&!samples[idx].ok)idx++;
+      if(idx>=samples.length)break;
+      const i0=idx;
+      while(idx+1<samples.length&&samples[idx+1].ok)idx++;
+      const i1=idx;
+      idx++;
+
+      const sStart=samples[i0].s,sEnd=samples[i1].s,span=sEnd-sStart;
+      const blockedStart=i0>0,blockedEnd=i1<samples.length-1;
+      const gapsCount=(blockedStart?1:0)+(blockedEnd?1:0);
+      const maxK=Math.floor(span/diameter)+1;
+      let k;
+      if(gapsCount===2)k=Math.max(1,Math.round((span+2*diameter)/pitch)-1);
+      else if(gapsCount===1)k=Math.max(1,Math.round((span+diameter)/pitch));
+      else k=span<diameter?1:Math.max(1,Math.round(span/pitch)+1);
+      if(k>maxK)k=maxK;
+
+      const targets=[];
+      if(k===1){
+        if(gapsCount===1){
+          const idealInset=Math.max(0,pitch-diameter);
+          targets.push(blockedStart?Math.min(sEnd,sStart+idealInset):Math.max(sStart,sEnd-idealInset));
+        }else targets.push((sStart+sEnd)*.5);
+      }else{
+        const a0=blockedStart?(sStart-diameter):sStart;
+        const a1=blockedEnd?(sEnd+diameter):sEnd;
+        const stepS=(a1-a0)/(k+gapsCount-1);
+        for(let ki=0;ki<k;ki++){
+          const st=blockedStart?(a0+(ki+1)*stepS):(a0+ki*stepS);
+          targets.push(Math.max(sStart,Math.min(sEnd,st)));
+        }
+      }
+      for(const ts of targets){
+        let loS=i0,hiS=i1;
+        while(loS<hiS){const midS=(loS+hiS)>>1;if(samples[midS].s<ts)loS=midS+1;else hiS=midS;}
+        let pick=samples[loS];
+        if(loS>i0&&Math.abs(samples[loS-1].s-ts)<Math.abs(pick.s-ts))pick=samples[loS-1];
+        place(pick.x,pick.y,radius,diameter,0);
+      }
     }
   }
-  // The fixed outer seats are already indexed. Resolve all inner candidates
-  // afterwards in thick-first order; contact without overlap is permitted.
-  for(const [x,y] of internal)place(x,y,radius,2*radius,0);
   return points;
 }
 

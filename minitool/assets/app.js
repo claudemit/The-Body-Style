@@ -1,0 +1,2144 @@
+(function () {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+
+  // 1. Chrome 61 Flex gap behavior detection (runs once before layout work)
+  (function detectFlexGap() {
+    if (!document.body) return;
+    var flex = document.createElement('div');
+    flex.style.position = 'absolute';
+    flex.style.visibility = 'hidden';
+    flex.style.display = 'flex';
+    flex.style.flexDirection = 'column';
+    flex.style.rowGap = '1px';
+    flex.appendChild(document.createElement('div'));
+    flex.appendChild(document.createElement('div'));
+    document.body.appendChild(flex);
+    var ok = flex.scrollHeight === 1;
+    flex.parentNode.removeChild(flex);
+    if (ok) document.documentElement.classList.add('supports-flex-gap');
+  }());
+
+  // 2. Xiaohongshu MiniTool container capability & version helpers
+  function getClientVersion(buildVersion) {
+    return Math.floor((Number(buildVersion) || 0) / 1000);
+  }
+  function isClientVersionAtLeast(buildVersion, minVer) {
+    return getClientVersion(buildVersion) >= minVer;
+  }
+  function readBuildVersion(launchOptions) {
+    var env = launchOptions && launchOptions.miniToolEnv;
+    return Number(env && env.buildVersion) || 0;
+  }
+  async function getBuildVersion() {
+    var xhs = window.xhs;
+    var syncVer = readBuildVersion(xhs && xhs.launchOptions);
+    if (syncVer) return syncVer;
+    var mt = xhs && xhs.miniTool;
+    if (!mt || typeof mt.getLaunchOptions !== 'function') return 0;
+    try {
+      return readBuildVersion(await mt.getLaunchOptions());
+    } catch (err) {
+      return 0;
+    }
+  }
+  async function applyCapsuleSafeArea() {
+    var mt = window.xhs && window.xhs.miniTool;
+    if (!mt || typeof mt.getWindowInfo !== 'function') return;
+    try {
+      var ver = await getBuildVersion();
+      if (ver && !isClientVersionAtLeast(ver, 9490)) return;
+      var info = await mt.getWindowInfo();
+      if (!info) return;
+      var topInset = 0;
+      if (info.safeArea && typeof info.safeArea.top === 'number') {
+        topInset = Math.max(topInset, info.safeArea.top);
+      }
+      var cap = info.menuButtons && info.menuButtons.capsule;
+      if (cap && typeof cap.bottom === 'number' && cap.height > 0) {
+        topInset = Math.max(topInset, Math.ceil(cap.bottom) + 6);
+      }
+      if (topInset > 0) {
+        document.documentElement.style.setProperty('--xhs-top-inset', topInset + 'px');
+      }
+    } catch (err) {
+      // Safe fallback to CSS --safe-area-inset-top / env()
+    }
+  }
+
+  var canvas = $('preview');
+  var ctx = canvas.getContext('2d');
+  var status = $('status');
+  var saveBtn = $('save');
+  var strokeGlyphs = window.TBS_STROKES || {};
+
+  var supported = new Set([26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 338, 339, 352, 353, 376, 402, 710, 732, 8211, 8212, 8216, 8217, 8218, 8220, 8221, 8222, 8224, 8225, 8226, 8230, 8240, 8249, 8250, 8482, 8729, 10013, 57344, 57345, 57346, 57347, 57348, 57349, 57350, 57351, 57352, 57353, 57354, 57355, 57356]);
+  var LATIN_CROSS = '\u271D';
+  var customGlyphs = {};
+  customGlyphs[LATIN_CROSS] = {
+    advance: 120,
+    left: -10,
+    right: 110,
+    ascent: 152,
+    descent: 4,
+    draw: function (g, ox, oy) {
+      g.beginPath();
+      g.moveTo(ox + 47, oy - 152);
+      g.lineTo(ox + 73, oy - 152);
+      g.quadraticCurveTo(ox + 70, oy - 126, ox + 69.5, oy - 111.5);
+      g.quadraticCurveTo(ox + 88, oy - 112, ox + 110, oy - 115);
+      g.lineTo(ox + 110, oy - 89);
+      g.quadraticCurveTo(ox + 88, oy - 92, ox + 69.5, oy - 92.5);
+      g.quadraticCurveTo(ox + 70, oy - 44, ox + 73, oy + 4);
+      g.lineTo(ox + 47, oy + 4);
+      g.quadraticCurveTo(ox + 50, oy - 44, ox + 50.5, oy - 92.5);
+      g.quadraticCurveTo(ox + 32, oy - 92, ox + 10, oy - 89);
+      g.lineTo(ox + 10, oy - 115);
+      g.quadraticCurveTo(ox + 32, oy - 112, ox + 50.5, oy - 111.5);
+      g.quadraticCurveTo(ox + 50, oy - 126, ox + 47, oy - 152);
+      g.closePath();
+      g.fill();
+    },
+    spines: [
+      Array.from({length: 12}, function (_, i) { return [60, -148 + i * 4, 24]; }).concat([[60, -103, 24]]),
+      [[60, -101, 24]].concat(Array.from({length: 26}, function (_, i) { return [60, -98 + i * 4, 24]; })),
+      Array.from({length: 12}, function (_, i) { return [14 + i * 4, -102, 24]; }).concat([[59, -102, 24]]),
+      [[61, -102, 24]].concat(Array.from({length: 11}, function (_, i) { return [64 + i * 4, -102, 24]; }))
+    ]
+  };
+
+  var palettes = {
+    clear: {
+      stops: [[24,23,28],[78,75,82],[168,164,158],[226,222,213],[249,247,242],[255,255,255]],
+      fire: [[198,236,255],[255,236,196],[240,214,255]],
+      fireAmt: 0.22
+    },
+    blue: {
+      stops: [[10,28,68],[26,72,150],[68,144,224],[146,216,252],[232,250,255],[255,255,255]],
+      fire: [[154,248,255],[170,198,255],[224,252,255]],
+      fireAmt: 0.26
+    },
+    pink: {
+      stops: [[52,10,34],[126,28,78],[214,78,142],[252,162,206],[255,232,244],[255,255,255]],
+      fire: [[255,200,242],[255,228,192],[232,192,255]],
+      fireAmt: 0.26
+    },
+    amber: {
+      stops: [[48,18,4],[122,52,12],[214,120,30],[252,192,88],[255,244,198],[255,255,255]],
+      fire: [[255,242,154],[255,200,130],[255,250,214]],
+      fireAmt: 0.24
+    }
+  };
+
+  var photo = null;
+  var layer = null;
+  var stoneLayout = null;
+  var center = [0.5, 0.46];
+  var turns = 0;
+  var drag = null;
+  var queued = 0;
+  var ready = false;
+  var uploadVersion = 0;
+  var TAU = Math.PI * 2;
+
+  function selectedColor() {
+    var el = document.querySelector('input[name="color"]:checked');
+    return el ? el.value : 'clear';
+  }
+  function selectedFilm() {
+    var el = document.querySelector('input[name="film"]:checked');
+    return el ? el.value : 'none';
+  }
+
+  function stoneHash(x, y, idx) {
+    var h = ((Math.round(x * 3) * 374761393) ^ (Math.round(y * 3) * 668265263) ^ (idx * 2147483647)) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+
+  function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    s /= 100;
+    l /= 100;
+    var c = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    var m = l - c / 2;
+    var r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; b = 0; }
+    else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; }
+    else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; }
+    else { r = c; g = 0; b = x; }
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+  }
+
+  function rainbowPalette(h) {
+    return {
+      stops: [
+        hslToRgb(h - 14, 72, 16),
+        hslToRgb(h - 6,  80, 34),
+        hslToRgb(h,      90, 58),
+        hslToRgb(h + 16, 95, 76),
+        hslToRgb(h + 10, 100, 92),
+        [255, 255, 255]
+      ],
+      fire: [
+        hslToRgb(h + 54,  98, 70),
+        hslToRgb(h - 48,  96, 68),
+        hslToRgb(h + 132, 92, 74)
+      ],
+      fireAmt: 0.62
+    };
+  }
+
+  function sampleCrystal(pal, v, fireSlot, fireBoost) {
+    if (fireSlot === undefined) fireSlot = -1;
+    if (fireBoost === undefined) fireBoost = 1;
+    var s = pal.stops;
+    v = Math.max(0, Math.min(1, v));
+    var a, b, t;
+    if (v < 0.17)      { a = s[0]; b = s[1]; t = v / 0.17; }
+    else if (v < 0.44) { a = s[1]; b = s[2]; t = (v - 0.17) / 0.27; }
+    else if (v < 0.72) { a = s[2]; b = s[3]; t = (v - 0.44) / 0.28; }
+    else if (v < 0.89) { a = s[3]; b = s[4]; t = (v - 0.72) / 0.17; }
+    else               { a = s[4]; b = s[5]; t = (v - 0.89) / 0.11; }
+    var r = a[0] + (b[0] - a[0]) * t;
+    var g = a[1] + (b[1] - a[1]) * t;
+    var bl = a[2] + (b[2] - a[2]) * t;
+    if (fireSlot >= 0 && v > 0.26 && v < 0.88) {
+      var f = pal.fire[fireSlot % pal.fire.length];
+      var amt = pal.fireAmt * fireBoost * Math.sin(((v - 0.26) / 0.62) * Math.PI);
+      r += (f[0] - r) * amt;
+      g += (f[1] - g) * amt;
+      bl += (f[2] - bl) * amt;
+    }
+    return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (bl | 0) + ')';
+  }
+
+  function evalCrystalEnv(nx, ny, nz, bias, bandPhase) {
+    var inv = 1 / (Math.hypot(nx, ny, nz) || 1);
+    nx *= inv; ny *= inv; nz *= inv;
+    var rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1;
+    var d1 = Math.max(0, rx * -0.56 + ry * -0.62 + rz * 0.55);
+    var d2 = Math.max(0, rx *  0.66 + ry *  0.44 + rz * 0.61);
+    var d3 = Math.max(0, rx *  0.28 + ry * -0.78 + rz * 0.56);
+    var d4 = Math.max(0, rx * -0.24 + ry *  0.66 + rz * 0.71);
+    var lobe = Math.pow(d1, 4.2) * 1.24 + Math.pow(d2, 6) * 0.96 + Math.pow(d3, 7) * 0.90 + Math.pow(d4, 6) * 0.64;
+    var az = Math.atan2(ry, rx);
+    var envWave = Math.sin(az * 3.0 + rz * 4.2 + bandPhase) * 0.55 + Math.cos(az * 5.0 - rz * 2.8 - bandPhase * 0.7) * 0.45;
+    var roomContrast = envWave > 0.22 ? 0.38 : envWave < -0.34 ? -0.34 : envWave * 0.26;
+    var v = Math.max(0, Math.min(1, lobe * 0.72 + 0.36 + roomContrast + bias));
+    return v < 0.5 ? 0.5 * Math.pow(v * 2, 1.38) : 1 - 0.5 * Math.pow((1 - v) * 2, 1.38);
+  }
+
+  function drawGem(g, pal, r, opts, buf) {
+    opts = opts || {};
+    var angle = opts.angle || 0;
+    var tiltX = opts.tiltX || 0;
+    var tiltY = opts.tiltY || 0;
+    var bias = opts.bias || 0;
+    var tableBias = opts.tableBias || 0;
+    var scale = opts.scale === undefined ? 1 : opts.scale;
+    var glint = !!opts.glint;
+    var vIdx = opts.vIdx || 0;
+
+    var rr = r * scale;
+    var cosA = Math.cos(angle), sinA = Math.sin(angle);
+    var phase = vIdx * 1.37;
+    var useGrad = rr >= 5.5;
+    var half = buf ? buf.cell / 2 : rr * 1.8;
+    var i, j;
+
+    g.save();
+    // 1. 3D raised outer cast shadow + tight contact AO (outside 0.95r so 90% crystal shows photo cleanly)
+    g.save();
+    g.beginPath();
+    g.rect(-half, -half, half * 2, half * 2);
+    for (j = 0; j < 16; j++) {
+      var aOut = angle + j * TAU / 16;
+      var pxOut = Math.cos(aOut) * rr * 0.95;
+      var pyOut = Math.sin(aOut) * rr * 0.95;
+      if (j) g.lineTo(pxOut, pyOut); else g.moveTo(pxOut, pyOut);
+    }
+    g.closePath();
+    g.clip('evenodd');
+
+    var cast = g.createRadialGradient(rr * 0.28, rr * 0.34, rr * 0.18, rr * 0.28, rr * 0.34, rr * 1.24);
+    cast.addColorStop(0, 'rgba(6,3,12,0.48)');
+    cast.addColorStop(0.56, 'rgba(6,3,12,0.30)');
+    cast.addColorStop(0.80, 'rgba(6,3,12,0.12)');
+    cast.addColorStop(1, 'rgba(6,3,12,0)');
+    g.fillStyle = cast;
+    g.beginPath(); g.arc(rr * 0.28, rr * 0.34, rr * 1.24, 0, TAU); g.fill();
+
+    var ao = g.createRadialGradient(rr * 0.08, rr * 0.10, rr * 0.42, rr * 0.08, rr * 0.10, rr * 1.16);
+    ao.addColorStop(0, 'rgba(4,2,10,0.54)');
+    ao.addColorStop(0.72, 'rgba(4,2,10,0.30)');
+    ao.addColorStop(0.88, 'rgba(4,2,10,0.12)');
+    ao.addColorStop(1, 'rgba(4,2,10,0)');
+    g.fillStyle = ao;
+    g.beginPath(); g.arc(rr * 0.08, rr * 0.10, rr * 1.16, 0, TAU); g.fill();
+    g.restore();
+
+    // 2. Render 16-gon bezel + 33 cut facets to opaque scratch buffer, then composite at 90% opacity
+    var c = buf ? buf.bg : g;
+    if (buf) {
+      c.clearRect(0, 0, buf.cell, buf.cell);
+      c.save();
+      c.translate(half, half);
+    } else {
+      c.save();
+    }
+    c.rotate(angle);
+    var ox = tiltX * rr * 0.22, oy = tiltY * rr * 0.22;
+    var Rt = rr * 0.46, Rm = rr * 0.77, Rg = rr * 0.99, Rb = rr * 1.018;
+    var T = [], M = [], G = [];
+    for (i = 0; i < 8; i++) {
+      var a = i * TAU / 8, am = (i + 0.5) * TAU / 8;
+      T.push([ox + Math.cos(a) * Rt, oy + Math.sin(a) * Rt]);
+      M.push([ox * 0.45 + Math.cos(am) * Rm, oy * 0.45 + Math.sin(am) * Rm]);
+    }
+    for (j = 0; j < 16; j++) {
+      var ag = j * TAU / 16;
+      G.push([Math.cos(ag) * Rg, Math.sin(ag) * Rg]);
+    }
+
+    c.beginPath();
+    for (j = 0; j < 16; j++) {
+      var ab = j * TAU / 16, bx = Math.cos(ab) * Rb, by = Math.sin(ab) * Rb;
+      if (j) c.lineTo(bx, by); else c.moveTo(bx, by);
+    }
+    c.closePath();
+    c.fillStyle = sampleCrystal(pal, 0.14);
+    c.globalAlpha = 0.72;
+    c.fill();
+    c.globalAlpha = 1;
+
+    c.beginPath();
+    for (j = 0; j < 16; j++) {
+      if (j) c.lineTo(G[j][0], G[j][1]); else c.moveTo(G[j][0], G[j][1]);
+    }
+    c.closePath();
+    c.fillStyle = sampleCrystal(pal, 0.34);
+    c.fill();
+    c.clip();
+
+    function facetVal(phi, slope, localBias) {
+      var lnx = Math.sin(slope) * Math.cos(phi);
+      var lny = Math.sin(slope) * Math.sin(phi);
+      var lnz = Math.cos(slope);
+      var wnx = lnx * cosA - lny * sinA + tiltX * 0.90;
+      var wny = lnx * sinA + lny * cosA + tiltY * 0.90;
+      var wnz = Math.max(0.16, lnz - (wnx * tiltX + wny * tiltY) * 0.35);
+      return evalCrystalEnv(wnx, wny, wnz, bias + (localBias || 0), phase);
+    }
+
+    function paintFacet(pts, val, fireSlot) {
+      c.beginPath();
+      c.moveTo(pts[0][0], pts[0][1]);
+      for (var k = 1; k < pts.length; k++) c.lineTo(pts[k][0], pts[k][1]);
+      c.closePath();
+      if (useGrad) {
+        var p0 = pts[0], p1 = pts[pts.length === 4 ? 2 : 1];
+        var grd = c.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
+        grd.addColorStop(0, sampleCrystal(pal, Math.min(1, val + 0.09), fireSlot, 1.0));
+        grd.addColorStop(1, sampleCrystal(pal, Math.max(0, val - 0.09), fireSlot, 0.85));
+        c.fillStyle = grd;
+      } else {
+        c.fillStyle = sampleCrystal(pal, val, fireSlot, 1.0);
+      }
+      c.fill();
+    }
+
+    for (i = 0; i < 8; i++) {
+      var g0 = G[i * 2], g1 = G[i * 2 + 1], g2 = G[(i * 2 + 2) % 16], m = M[i];
+      var vA = facetVal((i + 0.24) * TAU / 8, 0.96, i % 2 ? 0.06 : -0.06);
+      var vB = facetVal((i + 0.76) * TAU / 8, 0.96, i % 2 ? -0.06 : 0.06);
+      paintFacet([m, g0, g1], vA, ((i * 2 + vIdx) % 3 === 0) ? (i + vIdx) : -1);
+      paintFacet([m, g1, g2], vB, ((i * 2 + 1 + vIdx) % 3 === 0) ? (i + 1 + vIdx) : -1);
+    }
+    for (i = 0; i < 8; i++) {
+      var vK = facetVal(i * TAU / 8, 0.65, ((i + vIdx) % 2 === 0 ? 0.10 : -0.10));
+      paintFacet([T[i], M[(i + 7) % 8], G[i * 2], M[i]], vK, ((i + vIdx) % 2 === 0) ? (i + vIdx * 2) : -1);
+    }
+    for (i = 0; i < 8; i++) {
+      var vS = facetVal((i + 0.5) * TAU / 8, 0.42, ((i + vIdx) % 2 === 1 ? 0.12 : -0.08));
+      paintFacet([T[i], M[i], T[(i + 1) % 8]], vS, ((i + vIdx) % 3 === 1) ? (i + 2 + vIdx) : -1);
+    }
+
+    var tableV = evalCrystalEnv(tiltX * 1.15, tiltY * 1.15, 1.0, bias * 0.8 + tableBias, phase + 0.8);
+    c.save();
+    c.beginPath();
+    for (i = 0; i < 8; i++) {
+      if (i) c.lineTo(T[i][0], T[i][1]); else c.moveTo(T[i][0], T[i][1]);
+    }
+    c.closePath();
+    if (useGrad) {
+      var tg = c.createLinearGradient(ox - Rt, oy - Rt, ox + Rt, oy + Rt);
+      tg.addColorStop(0, sampleCrystal(pal, Math.min(1, tableV + 0.12), vIdx % 3 === 0 ? vIdx : -1, 0.55));
+      tg.addColorStop(1, sampleCrystal(pal, Math.max(0, tableV - 0.10), -1));
+      c.fillStyle = tg;
+    } else {
+      c.fillStyle = sampleCrystal(pal, tableV, vIdx % 3 === 0 ? vIdx : -1, 0.55);
+    }
+    c.fill();
+
+    if (tableV < 0.90 && rr >= 3.2) {
+      c.clip();
+      var cx = -ox * 0.65, cy = -oy * 0.65;
+      c.globalAlpha = Math.max(0.22, (0.92 - tableV) * 0.72);
+      for (i = 0; i < 8; i++) {
+        var pv = facetVal((i + 0.5) * TAU / 8 + Math.PI, 0.78, i % 2 === 0 ? -0.16 : 0.14);
+        c.beginPath();
+        c.moveTo(cx, cy);
+        c.lineTo(T[i][0], T[i][1]);
+        c.lineTo(T[(i + 1) % 8][0], T[(i + 1) % 8][1]);
+        c.closePath();
+        c.fillStyle = sampleCrystal(pal, pv, i % 2 === 0 ? (i + vIdx) : -1, 0.85);
+        c.fill();
+      }
+      if (tableV > 0.42) {
+        c.globalAlpha = (tableV - 0.38) * 0.58;
+        c.fillStyle = '#fff';
+        c.beginPath();
+        c.moveTo(T[5][0], T[5][1]); c.lineTo(T[6][0], T[6][1]);
+        c.lineTo(T[7][0], T[7][1]); c.lineTo(ox, oy);
+        c.closePath();
+        c.fill();
+      }
+    }
+    c.restore();
+
+    if (rr >= 4.2) {
+      c.lineJoin = 'round';
+      c.strokeStyle = 'rgba(0,0,0,0.13)';
+      c.lineWidth = Math.max(0.42, rr * 0.026);
+      c.beginPath();
+      for (i = 0; i < 8; i++) {
+        c.moveTo(T[i][0], T[i][1]); c.lineTo(M[i][0], M[i][1]);
+        c.lineTo(T[(i + 1) % 8][0], T[(i + 1) % 8][1]);
+        c.moveTo(M[i][0], M[i][1]); c.lineTo(G[i * 2 + 1][0], G[i * 2 + 1][1]);
+      }
+      c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.68)';
+      c.lineWidth = Math.max(0.52, rr * 0.036);
+      c.beginPath();
+      for (i = 0; i < 8; i++) {
+        if (i) c.lineTo(T[i][0], T[i][1]); else c.moveTo(T[i][0], T[i][1]);
+      }
+      c.closePath();
+      c.stroke();
+    }
+    c.restore();
+
+    // Composite crystal body at exact 90% opacity
+    if (buf) {
+      g.save();
+      g.globalAlpha = 0.90;
+      g.drawImage(buf.canvas, -half, -half);
+      g.restore();
+    }
+
+    // Surface specular rim tick + delicate diamond needle glint at full brightness
+    g.strokeStyle = 'rgba(255,255,255,0.82)';
+    g.lineWidth = Math.max(0.55, rr * 0.055);
+    g.lineCap = 'round';
+    g.beginPath();
+    g.arc(0, 0, rr * 0.94, Math.PI * 1.04, Math.PI * 1.48);
+    g.stroke();
+
+    if (glint) {
+      var gx = -rr * 0.24 + tiltX * rr * 0.32;
+      var gy = -rr * 0.26 + tiltY * rr * 0.32;
+      var core = g.createRadialGradient(gx, gy, 0, gx, gy, rr * 0.56);
+      core.addColorStop(0, 'rgba(255,255,255,0.96)');
+      core.addColorStop(0.45, 'rgba(255,253,246,0.36)');
+      core.addColorStop(1, 'rgba(255,253,246,0)');
+      g.fillStyle = core;
+      g.beginPath(); g.arc(gx, gy, rr * 0.56, 0, TAU); g.fill();
+      g.save();
+      g.translate(gx, gy);
+      g.rotate(angle * 0.35 + 0.22);
+      g.fillStyle = 'rgba(255,255,255,0.92)';
+      var arm = rr * 1.22, w = Math.max(0.55, rr * 0.095);
+      g.beginPath();
+      g.moveTo(0, -arm); g.lineTo(w, -w); g.lineTo(arm, 0); g.lineTo(w, w);
+      g.lineTo(0, arm);  g.lineTo(-w, w); g.lineTo(-arm, 0); g.lineTo(-w, -w);
+      g.closePath();
+      g.fill();
+      g.restore();
+    }
+    g.restore();
+  }
+
+  var gemVariants = Array.from({length: 32}, function (_, v) {
+    var tiers = [
+      0,2,3,1, 4,2,3,1,
+      3,0,2,4, 2,3,1,2,
+      3,4,1,3, 0,2,3,4,
+      2,1,3,2, 4,3,0,4
+    ];
+    var tier = tiers[v];
+    var tiltDir = (v * 2.399963229728653 + 0.7) % TAU;
+    var tiltMag = 0.10 + ((v * 7 + 3) % 11) / 10 * 0.24;
+    var biasMap = [-0.11, 0.02, 0.11, 0.21, 0.28];
+    var tableMap = [-0.24, -0.02, 0.14, 0.28, 0.38];
+    return {
+      vIdx: v,
+      angle: (v * 2.399963229728653) % TAU,
+      tiltX: Math.cos(tiltDir) * tiltMag,
+      tiltY: Math.sin(tiltDir) * tiltMag,
+      bias: biasMap[tier],
+      tableBias: tableMap[tier] + (((v * 5) % 7) - 3) * 0.05,
+      scale: 0.94 + ((v * 5 + 2) % 9) * 0.014,
+      glint: tier === 4
+    };
+  });
+
+  function makeGemBuf(cell) {
+    var c = document.createElement('canvas');
+    c.width = c.height = cell;
+    return {canvas: c, bg: c.getContext('2d'), cell: cell};
+  }
+
+  function gemSheet(pal, radius) {
+    var sheetDpr = radius < 6 ? 2 : 1;
+    var sr = radius * sheetDpr;
+    var cell = Math.ceil(sr * 3.5) + 6;
+    var cols = 8, rows = 4;
+    var sheet = document.createElement('canvas');
+    sheet.width = cell * cols;
+    sheet.height = cell * rows;
+    var g = sheet.getContext('2d');
+    var buf = makeGemBuf(cell);
+    gemVariants.forEach(function (opts, v) {
+      var col = v % cols, row = (v / cols) | 0;
+      g.save();
+      g.translate(cell * (col + 0.5), cell * (row + 0.5));
+      drawGem(g, pal, sr, opts, buf);
+      g.restore();
+    });
+    return {sheet: sheet, cell: cell, drawSize: cell / sheetDpr, cols: cols, rows: rows, variants: gemVariants.length};
+  }
+
+  function rainbowSheet(radius) {
+    var sheetDpr = radius < 6 ? 2 : 1;
+    var sr = radius * sheetDpr;
+    var cell = Math.ceil(sr * 3.5) + 6;
+    var steps = Math.min(36, Math.max(18, Math.floor(3840 / cell)));
+    var rows = [
+      gemVariants[0], gemVariants[3], gemVariants[1], gemVariants[6],
+      gemVariants[2], gemVariants[8], gemVariants[4], gemVariants[11]
+    ];
+    var sheet = document.createElement('canvas');
+    sheet.width = cell * steps;
+    sheet.height = cell * rows.length;
+    var g = sheet.getContext('2d');
+    var buf = makeGemBuf(cell);
+    for (var k = 0; k < steps; k++) {
+      var h = Math.round(k * 360 / steps);
+      var pal = rainbowPalette(h);
+      for (var rIdx = 0; rIdx < rows.length; rIdx++) {
+        var rowOpts = Object.assign({}, rows[rIdx], {
+          vIdx: k + rIdx * 5,
+          angle: (rows[rIdx].angle + k * 0.53) % TAU
+        });
+        g.save();
+        g.translate(cell * (k + 0.5), cell * (rIdx + 0.5));
+        drawGem(g, pal, sr, rowOpts, buf);
+        g.restore();
+      }
+    }
+    return {sheet: sheet, cell: cell, drawSize: cell / sheetDpr, steps: steps, rows: rows.length};
+  }
+
+  var stoneSheetCache = new Map();
+  function getStoneSheet(colorMode, destR, exact) {
+    var clamped = Math.max(1.5, Math.min(42, destR));
+    var qR = exact
+      ? Math.round(clamped * 4) / 4
+      : Math.round(Math.pow(1.13, Math.round(Math.log(clamped) / Math.log(1.13))) * 4) / 4;
+    var key = colorMode + '|' + qR;
+    var entry = stoneSheetCache.get(key);
+    if (entry) return entry;
+    entry = colorMode === 'rainbow'
+      ? rainbowSheet(qR)
+      : gemSheet(palettes[colorMode] || palettes.clear, qR);
+    entry._r = qR;
+    if (stoneSheetCache.size >= 14) stoneSheetCache.delete(stoneSheetCache.keys().next().value);
+    stoneSheetCache.set(key, entry);
+    return entry;
+  }
+
+  function renderStones(targetCtx, layout, scale, offsetX, offsetY, exact) {
+    if (!layout || !layout.stones.length) return;
+    var isRainbow = layout.colorMode === 'rainbow';
+    var byRadius = new Map();
+    for (var i = 0; i < layout.stones.length; i++) {
+      var st = layout.stones[i];
+      var key = Math.round(st.r * 8);
+      var list = byRadius.get(key);
+      if (!list) { list = []; byRadius.set(key, list); }
+      list.push(st);
+    }
+    targetCtx.save();
+    targetCtx.imageSmoothingEnabled = true;
+    targetCtx.imageSmoothingQuality = 'high';
+    byRadius.forEach(function (list) {
+      var destR = list[0].r * scale;
+      var pack = getStoneSheet(layout.colorMode, destR, exact);
+      var sheet = pack.sheet, cell = pack.cell, drawSize = pack.drawSize;
+      var actualSize = drawSize * (destR / pack._r);
+      var half = actualSize / 2;
+      for (var k = 0; k < list.length; k++) {
+        var s = list[k];
+        var dx = offsetX + (s.gx + s.jx) * scale - half;
+        var dy = offsetY + (s.gy + s.jy) * scale - half;
+        if (isRainbow) {
+          var slot = Math.floor(s.hue / 360 * pack.steps) % pack.steps;
+          var rowSlot = (s.hash >>> 10) % pack.rows;
+          targetCtx.drawImage(sheet, slot * cell, rowSlot * cell, cell, cell, dx, dy, actualSize, actualSize);
+        } else {
+          var vSlot = (s.hash >>> 10) % pack.variants;
+          var col = vSlot % pack.cols, row = (vSlot / pack.cols) | 0;
+          targetCtx.drawImage(sheet, col * cell, row * cell, cell, cell, dx, dy, actualSize, actualSize);
+        }
+      }
+    });
+    targetCtx.restore();
+  }
+
+  // Marching squares iso-lines
+  function levelLoops(field, w, h, level) {
+    var graph = new Map(), coords = new Map();
+    function connect(a, b) {
+      var pairs = [[a, b], [b, a]];
+      for (var p = 0; p < 2; p++) {
+        var u = pairs[p][0], v = pairs[p][1];
+        if (!graph.has(u)) graph.set(u, []);
+        graph.get(u).push(v);
+      }
+    }
+    for (var y = 0; y < h - 1; y++) {
+      for (var x = 0; x < w - 1; x++) {
+        var idx = y * w + x;
+        var corners = [idx, idx + 1, idx + w + 1, idx + w];
+        var state = corners.map(function (j) { return field[j] >= level; });
+        if (state[0] === state[1] && state[0] === state[2] && state[0] === state[3]) continue;
+        var ids = [2 * idx, 2 * (idx + 1) + 1, 2 * (idx + w), 2 * idx + 1];
+        var hits = [];
+        for (var e = 0; e < 4; e++) {
+          var k = (e + 1) % 4;
+          if (state[e] === state[k]) continue;
+          var key = ids[e];
+          hits.push(key);
+          if (coords.has(key)) continue;
+          var a = corners[e], b = corners[k];
+          var t = (level - field[a]) / (field[b] - field[a]);
+          coords.set(key, [a % w + 0.5 + t * (b % w - a % w), Math.floor(a / w) + 0.5 + t * (Math.floor(b / w) - Math.floor(a / w))]);
+        }
+        if (hits.length === 4) {
+          var avg = (field[corners[0]] + field[corners[1]] + field[corners[2]] + field[corners[3]]) / 4;
+          if ((avg >= level) === state[0]) hits.push(hits.shift());
+        }
+        for (var hi = 0; hi < hits.length; hi += 2) connect(hits[hi], hits[hi + 1]);
+      }
+    }
+    var loops = [], seen = new Set();
+    graph.forEach(function (_, start) {
+      if (seen.has(start)) return;
+      var prev = -1, node = start, pts = [], arc = [0];
+      while (!seen.has(node)) {
+        seen.add(node);
+        pts.push(coords.get(node));
+        var adj = graph.get(node);
+        var next = adj.find(function (k) { return k !== prev; });
+        prev = node; node = next;
+      }
+      pts.push(pts[0]);
+      for (var i = 1; i < pts.length; i++) {
+        arc.push(arc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      }
+      loops.push({pts: pts, arc: arc, length: arc[arc.length - 1]});
+    });
+    return loops.sort(function (a, b) { return b.length - a.length; });
+  }
+
+  function orderedSpines(spines, pitch, tolerance) {
+    if (tolerance === undefined) tolerance = Math.min(6, pitch * 0.75);
+    var paths = spines.map(function (s) { return s.path; });
+    var ends = [], mates = new Map();
+    function lengthOf(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+    paths.forEach(function (path, id) {
+      if (path.length < 2) return;
+      for (var side = 0; side <= 1; side++) {
+        var arm = side ? path.slice().reverse() : path;
+        var length = 0, i = 0;
+        while (i + 1 < arm.length && length < pitch * 1.6) { length += lengthOf(arm[i], arm[i + 1]); i++; }
+        var a = arm[0], b = arm[i], d = lengthOf(a, b);
+        if (d < 2) continue;
+        ends.push({id: id * 2 + side, a: a, dx: (b[0] - a[0]) / d, dy: (b[1] - a[1]) / d, width: b[2]});
+      }
+    });
+    var pairs = [];
+    for (var i = 0; i < ends.length; i++) {
+      for (var j = i + 1; j < ends.length; j++) {
+        var ea = ends[i], eb = ends[j], gap = lengthOf(ea.a, eb.a);
+        if ((ea.id >> 1) === (eb.id >> 1) || gap > tolerance) continue;
+        var straight = -(ea.dx * eb.dx + ea.dy * eb.dy);
+        if (straight < 0.48) continue;
+        var small = Math.min(ea.width, eb.width), large = Math.max(ea.width, eb.width);
+        pairs.push({a: ea.id, b: eb.id, score: small * (small / large) * straight * straight / (1 + gap * 0.12)});
+      }
+    }
+    pairs.sort(function (a, b) { return b.score - a.score; });
+    for (var pi = 0; pi < pairs.length; pi++) {
+      var pr = pairs[pi];
+      if (!mates.has(pr.a) && !mates.has(pr.b)) { mates.set(pr.a, pr.b); mates.set(pr.b, pr.a); }
+    }
+    var seen = new Set(), chains = [];
+    function follow(start) {
+      var path = [], junctions = [], e = start;
+      while (e !== undefined && !seen.has(e >> 1)) {
+        var id = e >> 1;
+        seen.add(id);
+        var part = e % 2 ? paths[id].slice().reverse() : paths[id];
+        if (path.length) junctions.push(path.length);
+        for (var k = 0; k < part.length; k++) path.push(part[k]);
+        e = mates.get(e ^ 1);
+      }
+      if (!path.length) return;
+      var arcLen = 0;
+      for (var al = 1; al < path.length; al++) {
+        arcLen += lengthOf(path[al - 1], path[al]);
+      }
+      var widths = path.map(function (p) { return p[2]; }).sort(function (a, b) { return a - b; });
+      var baseWidth = widths[Math.floor((widths.length - 1) * 0.65)] || 0;
+      var lenWeight = Math.min(1, arcLen / Math.max(1, pitch * 2.2));
+      chains.push(Object.assign({}, spines[start >> 1], {
+        path: path,
+        junctions: junctions,
+        arcLen: arcLen,
+        priority: baseWidth * (0.35 + 0.65 * lenWeight)
+      }));
+    }
+    for (var e0 = 0; e0 < 2 * paths.length; e0++) if (!mates.has(e0)) follow(e0);
+    for (var p0 = 0; p0 < paths.length; p0++) follow(p0 * 2);
+    return chains.sort(function (a, b) { return b.priority - a.priority || b.arcLen - a.arcLen; });
+  }
+
+  function routeHit(a, b, c, d) {
+    var ux = b[0] - a[0], uy = b[1] - a[1], vx = d[0] - c[0], vy = d[1] - c[1];
+    var dx = c[0] - a[0], dy = c[1] - a[1], det = ux * vy - uy * vx;
+    var uu = ux * ux + uy * uy, vv = vx * vx + vy * vy;
+    if (uu < 1e-9 || vv < 1e-9) return null;
+    if (Math.abs(det) < 1e-7) {
+      if (Math.abs(dx * uy - dy * ux) > 1e-5) return null;
+      var start = (dx * ux + dy * uy) / uu, end = start + (vx * ux + vy * uy) / uu;
+      var lo = Math.max(0, Math.min(start, end)), hi = Math.min(1, Math.max(start, end));
+      if (lo > hi + 1e-8) return null;
+      var t0 = (lo + hi) / 2;
+      return [t0, ((t0 * ux - dx) * vx + (t0 * uy - dy) * vy) / vv];
+    }
+    var t = (dx * vy - dy * vx) / det, u = (dx * uy - dy * ux) / det;
+    return t >= -1e-8 && t <= 1 + 1e-8 && u >= -1e-8 && u <= 1 + 1e-8
+      ? [Math.min(1, Math.max(0, t)), Math.min(1, Math.max(0, u))]
+      : null;
+  }
+
+  function extendAndClip(routes, pitch, loops, contains, radius) {
+    function mix(a, b, t) { return a.map(function (v, i) { return v + (b[i] - v) * t; }); }
+    function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+    function pathArcLen(pts) {
+      var s = 0;
+      for (var k = 1; k < pts.length; k++) s += dist(pts[k - 1], pts[k]);
+      return s;
+    }
+    var work = routes.map(function (r) { return {path: r.path, priority: r.priority, ends: []}; });
+    var tips = [], hits = [];
+    var tanLookback = Math.min(pitch * 0.9, 6);
+    work.forEach(function (r, id) {
+      if (r.path.length < 2 || dist(r.path[0], r.path[r.path.length - 1]) < 0.01) return;
+      for (var side = 0; side <= 1; side++) {
+        var seq = side ? r.path.slice().reverse() : r.path, a = seq[0];
+        var b = seq.find(function (p) { return dist(a, p) >= tanLookback; }) || seq[seq.length - 1];
+        var len = dist(a, b);
+        if (!len) continue;
+        var end = [a[0] + 2 * pitch * (a[0] - b[0]) / len, a[1] + 2 * pitch * (a[1] - b[1]) / len, a[2]];
+        var tip = {a: a, end: end, id: id, side: side, limit: 1};
+        tips.push(tip);
+        r.ends[side] = tip;
+      }
+    });
+    for (var i = 0; i < tips.length; i++) {
+      var t = tips[i];
+      for (var id = 0; id < work.length; id++) {
+        if (id === t.id) continue;
+        var rw = work[id];
+        for (var j = 1; j < rw.path.length; j++) {
+          var hit = routeHit(t.a, t.end, rw.path[j - 1], rw.path[j]);
+          if (hit) hits.push({t: t, k: hit[0], r: rw, j: j, u: hit[1], cost: hit[0]});
+        }
+      }
+      for (var oi = i + 1; oi < tips.length; oi++) {
+        var other = tips[oi];
+        if (other.id === t.id) continue;
+        var hit2 = routeHit(t.a, t.end, other.a, other.end);
+        if (hit2) hits.push({t: t, k: hit2[0], other: other, u: hit2[1], cost: Math.max(hit2[0], hit2[1])});
+      }
+    }
+    hits.sort(function (a, b) { return a.cost - b.cost; });
+    for (var hi = 0; hi < hits.length; hi++) {
+      var h = hits[hi];
+      if (h.k > h.t.limit + 1e-8 || (h.other && h.u > h.other.limit + 1e-8)) continue;
+      // Stop the extending tip at the hit route without splitting the hit main spine
+      h.t.limit = h.k;
+      if (h.other) h.other.limit = h.u;
+    }
+    var parts = [];
+    for (var wi = 0; wi < work.length; wi++) {
+      var wr = work[wi], part = [];
+      function addP(p) { if (!part.length || dist(part[part.length - 1], p) > 1e-6) part.push(p); }
+      if (wr.ends[0]) addP(mix(wr.ends[0].a, wr.ends[0].end, wr.ends[0].limit));
+      for (var wj = 0; wj < wr.path.length; wj++) addP(wr.path[wj]);
+      if (wr.ends[1]) addP(mix(wr.ends[1].a, wr.ends[1].end, wr.ends[1].limit));
+      if (part.length) parts.push({path: part, left: 0, baseline: 0});
+    }
+    var merged = orderedSpines(parts, pitch, 0.025);
+    var borders = [];
+    for (var li = 0; li < loops.length; li++) {
+      var lpts = loops[li].pts;
+      for (var lj = 1; lj < lpts.length; lj++) borders.push([lpts[lj - 1], lpts[lj]]);
+    }
+    var minSpurLen = radius ? Math.min(radius * 0.95, pitch * 0.4) : 0;
+    var result = [];
+    for (var mi = 0; mi < merged.length; mi++) {
+      var mr = merged[mi], path = [];
+      function flushR() {
+        if (!path.length) return;
+        var slen = pathArcLen(path);
+        if (path.length >= 2 && slen >= minSpurLen) {
+          var widths = path.map(function (p) { return p[2] || 0; }).sort(function (a, b) { return a - b; });
+          var bw = widths[Math.floor((widths.length - 1) * 0.65)] || 0;
+          var lw = Math.min(1, slen / Math.max(1, pitch * 2.2));
+          result.push(Object.assign({}, mr, {
+            path: path,
+            junctions: [],
+            arcLen: slen,
+            priority: bw * (0.35 + 0.65 * lw)
+          }));
+        }
+        path = [];
+      }
+      if (mr.path.length === 1 && contains(mr.path[0][0], mr.path[0][1])) path.push(mr.path[0]);
+      for (var si = 1; si < mr.path.length; si++) {
+        var a0 = mr.path[si - 1], b0 = mr.path[si];
+        if (dist(a0, b0) < 1e-7) continue;
+        var cuts = [0, 1];
+        for (var bi = 0; bi < borders.length; bi++) {
+          var c0 = borders[bi][0], d0 = borders[bi][1];
+          if (Math.max(a0[0], b0[0]) < Math.min(c0[0], d0[0]) || Math.min(a0[0], b0[0]) > Math.max(c0[0], d0[0]) ||
+              Math.max(a0[1], b0[1]) < Math.min(c0[1], d0[1]) || Math.min(a0[1], b0[1]) > Math.max(c0[1], d0[1])) continue;
+          var bh = routeHit(a0, b0, c0, d0);
+          if (bh) cuts.push(bh[0]);
+        }
+        cuts.sort(function (x, y) { return x - y; });
+        for (var cj = 1; cj < cuts.length; cj++) {
+          if (cuts[cj] - cuts[cj - 1] < 1e-8) continue;
+          var midPt = mix(a0, b0, (cuts[cj] + cuts[cj - 1]) / 2);
+          if (!contains(midPt[0], midPt[1])) { flushR(); continue; }
+          if (!path.length) path.push(mix(a0, b0, cuts[cj - 1]));
+          path.push(mix(a0, b0, cuts[cj]));
+        }
+      }
+      flushR();
+    }
+    return result.sort(function (a, b) { return b.priority - a.priority || b.arcLen - a.arcLen; });
+  }
+
+  function outerOffset(width, inset, diameter) {
+    return width - 2 * inset < diameter * 2 / 3 ? width / 2 : inset;
+  }
+
+  function preservedOutlines(alpha, w, h, inset, diameter) {
+    var opacity = new Float32Array(w * h);
+    for (var i = 0; i < opacity.length; i++) opacity[i] = alpha[i * 4 + 3] / 255;
+    var loops = levelLoops(opacity, w, h, 0.5);
+    var reach = 2 * inset + diameter * 2 / 3;
+    var cell = Math.ceil(reach) + 2;
+    var bins = new Map();
+    function bKey(x, y) { return Math.floor(y / cell) * w + Math.floor(x / cell); }
+    for (var li = 0; li < loops.length; li++) {
+      var lpts = loops[li].pts;
+      for (var pi = 1; pi < lpts.length; pi++) {
+        var a = lpts[pi - 1], b = lpts[pi], edge = [a, b];
+        for (var y = Math.floor(Math.min(a[1], b[1]) / cell); y <= Math.floor(Math.max(a[1], b[1]) / cell); y++) {
+          for (var x = Math.floor(Math.min(a[0], b[0]) / cell); x <= Math.floor(Math.max(a[0], b[0]) / cell); x++) {
+            var k = y * w + x;
+            if (!bins.has(k)) bins.set(k, []);
+            bins.get(k).push(edge);
+          }
+        }
+      }
+    }
+    function sample(x, y) {
+      x -= 0.5; y -= 0.5;
+      var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+      var idx = iy * w + ix;
+      return (opacity[idx] * (1 - fx) + opacity[idx + 1] * fx) * (1 - fy) +
+             (opacity[idx + w] * (1 - fx) + opacity[idx + w + 1] * fx) * fy;
+    }
+    return loops.map(function (loop) {
+      var pts = loop.pts, n = pts.length - 1;
+      var span = Math.min(Math.max(1, Math.round(diameter * 0.32)), Math.max(1, Math.floor(n / 4)));
+      var centres = [];
+      for (var idx = 0; idx < n; idx++) {
+        var x = pts[idx][0], y = pts[idx][1];
+        var pa = pts[(idx + n - span) % n], pb = pts[(idx + span) % n];
+        var dx = pb[0] - pa[0], dy = pb[1] - pa[1], len = Math.hypot(dx, dy) || 1;
+        var nx = -dy / len, ny = dx / len;
+        if (sample(x + nx * 0.45, y + ny * 0.45) < sample(x - nx * 0.45, y - ny * 0.45)) { nx = -nx; ny = -ny; }
+        var width = Infinity, base = bKey(x, y);
+        for (var j = -1; j <= 1; j++) {
+          for (var k = -1; k <= 1; k++) {
+            var bucket = bins.get(base + j * w + k);
+            if (!bucket) continue;
+            for (var bi = 0; bi < bucket.length; bi++) {
+              var p = bucket[bi][0], q = bucket[bi][1];
+              var ex = q[0] - p[0], ey = q[1] - p[1], det = nx * ey - ny * ex;
+              if (Math.abs(det) < 1e-8) continue;
+              var px = p[0] - x, py = p[1] - y;
+              var t = (px * ey - py * ex) / det, u = (px * ny - py * nx) / det;
+              if (t > 0.01 && t <= reach && u >= -1e-7 && u <= 1 + 1e-7) width = Math.min(width, t);
+            }
+          }
+        }
+        var offset = outerOffset(width, inset, diameter);
+        centres.push([x + nx * offset, y + ny * offset]);
+      }
+      centres.push(centres[0]);
+      var arc = [0];
+      for (var ai = 1; ai < centres.length; ai++) {
+        arc.push(arc[ai - 1] + Math.hypot(centres[ai][0] - centres[ai - 1][0], centres[ai][1] - centres[ai - 1][1]));
+      }
+      return {pts: centres, arc: arc, length: arc[arc.length - 1]};
+    });
+  }
+
+  function settleOuterSeats(loops, pitch, diameter) {
+    var kept = [], pending = [];
+    function locate(seat, delta) {
+      var arc = seat.loop.arc, pts = seat.loop.pts, length = seat.loop.length;
+      var s = ((seat.home + delta) % length + length) % length;
+      var lo = 1, hi = arc.length - 1;
+      while (lo < hi) { var mid = (lo + hi) >> 1; if (arc[mid] < s) lo = mid + 1; else hi = mid; }
+      var a = pts[lo - 1], b = pts[lo], t = (s - arc[lo - 1]) / (arc[lo] - arc[lo - 1] || 1);
+      return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+    }
+    function distance(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+    function options(seat) {
+      var list = [{delta: seat.delta, p: seat.p}];
+      for (var i = 0; i <= 12; i++) {
+        var signs = i ? [-1, 1] : [1];
+        for (var si = 0; si < signs.length; si++) {
+          var delta = signs[si] * i * seat.interval * 0.48 / 12;
+          list.push({delta: delta, p: locate(seat, delta)});
+        }
+      }
+      return list;
+    }
+    function single(seat, others) {
+      var opts = options(seat);
+      return opts.find(function (o) {
+        return others.every(function (n) { return distance(o.p, n.p) >= diameter; });
+      });
+    }
+    for (var li = 0; li < loops.length; li++) {
+      var loop = loops[li];
+      if (loop.length < 1e-6) continue;
+      var count = Math.max(1, Math.round(loop.length / pitch)), interval = loop.length / count;
+      for (var i = 0; i < count; i++) {
+        var seat = {loop: loop, home: (i + 0.5) * interval, interval: interval, delta: 0};
+        seat.p = locate(seat, 0);
+        var neighbors = kept.filter(function (n) { return distance(n.p, seat.p) < diameter + 0.5 * interval; });
+        var best = single(seat, neighbors);
+        if (best) { Object.assign(seat, best); kept.push(seat); } else pending.push(seat);
+      }
+    }
+    for (var pi = 0; pi < pending.length; pi++) {
+      var original = pending[pi];
+      var local = kept.filter(function (n) { return distance(n.p, original.p) <= 2 * diameter; });
+      var movable = new Set(local);
+      var reach = original.interval;
+      for (var ri = 0; ri < local.length; ri++) if (local[ri].interval > reach) reach = local[ri].interval;
+      var fixed = kept.filter(function (n) { return !movable.has(n) && distance(n.p, original.p) <= 3 * diameter + reach; });
+      var alone = single(original, local.concat(fixed));
+      if (alone) { Object.assign(original, alone); kept.push(original); continue; }
+      var group = [original].concat(local).map(function (n) { return Object.assign({}, n); });
+      var choices = group.map(options);
+      var solved = false;
+      for (var iter = 0; iter < 12; iter++) {
+        var changed = false;
+        for (var j = 0; j < group.length; j++) {
+          var s = group[j];
+          var others = group.filter(function (n) { return n !== s; }).concat(fixed);
+          var score = Infinity, bestOpt = null;
+          for (var ci = 0; ci < choices[j].length; ci++) {
+            var opt = choices[j][ci];
+            var loss = 0.000001 * opt.delta * opt.delta;
+            for (var oi = 0; oi < others.length; oi++) {
+              var overlap = Math.max(0, diameter - distance(others[oi].p, opt.p));
+              loss += overlap * overlap;
+            }
+            if (loss < score) { score = loss; bestOpt = opt; }
+          }
+          if (s.delta !== bestOpt.delta) changed = true;
+          Object.assign(s, bestOpt);
+        }
+        solved = group.every(function (sg, gi) {
+          return group.slice(gi + 1).concat(fixed).every(function (n) { return distance(sg.p, n.p) >= diameter; });
+        });
+        if (solved || !changed) break;
+      }
+      if (solved) {
+        for (var gi = 1; gi < group.length; gi++) {
+          Object.assign(local[gi - 1], {delta: group[gi].delta, p: group[gi].p});
+        }
+        kept.push(group[0]);
+      }
+    }
+    return kept;
+  }
+
+  function extractSpines(alpha, field, w, h) {
+    var grid = new Uint8Array(w * h);
+    for (var y = 1; y < h - 1; y++) {
+      for (var x = 1; x < w - 1; x++) {
+        var idx = y * w + x;
+        if (alpha[idx * 4 + 3] >= 128) grid[idx] = 1;
+      }
+    }
+    var drop = [];
+    for (var pass = 0; pass < 40; pass++) {
+      var changed = false;
+      for (var step = 0; step < 2; step++) {
+        drop.length = 0;
+        for (var yy = 1; yy < h - 1; yy++) {
+          for (var xx = 1; xx < w - 1; xx++) {
+            var i = yy * w + xx;
+            if (!grid[i]) continue;
+            var p2 = grid[i - w], p3 = grid[i - w + 1], p4 = grid[i + 1], p5 = grid[i + w + 1],
+                p6 = grid[i + w], p7 = grid[i + w - 1], p8 = grid[i - 1], p9 = grid[i - w - 1];
+            var b = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
+            if (b < 2 || b > 6) continue;
+            var a = (!p2 && p3) + (!p3 && p4) + (!p4 && p5) + (!p5 && p6) + (!p6 && p7) + (!p7 && p8) + (!p8 && p9) + (!p9 && p2);
+            if (a !== 1) continue;
+            if (step === 0 ? (p2 * p4 * p6 || p4 * p6 * p8) : (p2 * p4 * p8 || p2 * p6 * p8)) continue;
+            drop.push(i);
+          }
+        }
+        if (drop.length) {
+          changed = true;
+          for (var di = 0; di < drop.length; di++) grid[drop[di]] = 0;
+        }
+      }
+      if (!changed) break;
+    }
+    var offs = [-w, -w + 1, 1, w + 1, w, w - 1, -1, -w - 1];
+    var adj = new Map();
+    for (var ay = 1; ay < h - 1; ay++) {
+      for (var ax = 1; ax < w - 1; ax++) {
+        var ai = ay * w + ax;
+        if (!grid[ai]) continue;
+        var ns = [];
+        for (var oi = 0; oi < offs.length; oi++) if (grid[ai + offs[oi]]) ns.push(ai + offs[oi]);
+        adj.set(ai, ns);
+      }
+    }
+    var usedEdge = new Set(), spines = [];
+    function edgeKey(a, b) { return a < b ? a * w * h + b : b * w * h + a; }
+    function sampleChain(nodes) {
+      if (nodes.length < 4) return;
+      var path = [];
+      for (var k = 0; k < nodes.length; k++) {
+        if (k === 0 || k === nodes.length - 1 || k % 3 === 0) {
+          var id = nodes[k];
+          path.push([id % w + 0.5, Math.floor(id / w) + 0.5, field[id] * 2]);
+        }
+      }
+      if (path.length >= 2) spines.push({path: path, left: 0, baseline: 0});
+    }
+    function walk(start, first) {
+      var nodes = [start, first];
+      usedEdge.add(edgeKey(start, first));
+      var prev = start, cur = first;
+      while (adj.get(cur).length === 2) {
+        var next = adj.get(cur).find(function (n) { return n !== prev; });
+        if (next === undefined || usedEdge.has(edgeKey(cur, next))) break;
+        usedEdge.add(edgeKey(cur, next));
+        nodes.push(next);
+        prev = cur; cur = next;
+        if (cur === start) break;
+      }
+      sampleChain(nodes);
+    }
+    adj.forEach(function (ns, node) {
+      if (ns.length !== 2) {
+        for (var k = 0; k < ns.length; k++) if (!usedEdge.has(edgeKey(node, ns[k]))) walk(node, ns[k]);
+      }
+    });
+    adj.forEach(function (ns, node) {
+      for (var k = 0; k < ns.length; k++) if (!usedEdge.has(edgeKey(node, ns[k]))) walk(node, ns[k]);
+    });
+    return spines;
+  }
+
+  function fontContours(alpha, w, h, spacing, spines, scale, paths) {
+    if (scale === undefined) scale = 0.95;
+    if (!paths) paths = [];
+    var field = new Float32Array(w * h);
+    for (var i = 0; i < field.length; i++) field[i] = alpha[i * 4 + 3] >= 128 ? 1e5 : 0;
+    var diag = Math.SQRT2;
+    for (var i1 = w + 1; i1 < field.length - w - 1; i1++) {
+      if (field[i1]) field[i1] = Math.min(field[i1], field[i1 - 1] + 1, field[i1 - w] + 1, field[i1 - w - 1] + diag, field[i1 - w + 1] + diag);
+    }
+    for (var i2 = field.length - w - 2; i2 > w; i2--) {
+      if (field[i2]) field[i2] = Math.min(field[i2], field[i2 + 1] + 1, field[i2 + w] + 1, field[i2 + w - 1] + diag, field[i2 + w + 1] + diag);
+    }
+    var max = 0;
+    for (var i3 = 0; i3 < field.length; i3++) {
+      field[i3] = Math.max(0, field[i3] - 0.5);
+      if (field[i3] > max) max = field[i3];
+    }
+    if (!max) return [];
+    var radius = max / 3.8 * scale, diameter = 2 * radius, pitch = diameter * 1.20 * spacing;
+    var points = [], bins = new Map();
+    function nearestDist(x, y, maxRange) {
+      var bx = Math.floor(x / pitch), by = Math.floor(y / pitch);
+      var span = Math.max(1, Math.ceil(maxRange / pitch));
+      var best = Infinity;
+      for (var j = -span; j <= span; j++) {
+        for (var ii = -span; ii <= span; ii++) {
+          var b = bins.get((by + j) * w + bx + ii);
+          if (!b) continue;
+          for (var bi = 0; bi < b.length; bi++) {
+            var d = Math.hypot(x - b[bi][0], y - b[bi][1]);
+            if (d < best) best = d;
+          }
+        }
+      }
+      return best;
+    }
+    function place(x, y, r, minimum, clearance) {
+      if (clearance === undefined) clearance = 0.12;
+      var bx = Math.floor(x / pitch), by = Math.floor(y / pitch);
+      var span = Math.max(1, Math.ceil(Math.max(minimum, 2 * r + clearance) / pitch));
+      for (var j = -span; j <= span; j++) {
+        for (var ii = -span; ii <= span; ii++) {
+          var b = bins.get((by + j) * w + bx + ii);
+          if (!b) continue;
+          for (var bi = 0; bi < b.length; bi++) {
+            if (Math.hypot(x - b[bi][0], y - b[bi][1]) < Math.max(minimum, r + b[bi][2] + clearance)) return false;
+          }
+        }
+      }
+      var key = by * w + bx, pt = [x, y, r];
+      if (!bins.has(key)) bins.set(key, []);
+      bins.get(key).push(pt);
+      points.push(pt);
+      return true;
+    }
+    function inInk(x, y, minField) {
+      var ix = Math.floor(x), iy = Math.floor(y);
+      if (ix < 0 || ix >= w || iy < 0 || iy >= h) return false;
+      var idx = iy * w + ix;
+      if (alpha[idx * 4 + 3] < 64) return false;
+      return minField ? field[idx] >= minField : true;
+    }
+    var outerLoops = preservedOutlines(alpha, w, h, radius + 0.25, diameter);
+    for (var ol = 0; ol < outerLoops.length; ol++) paths.push({kind: 'edge', pts: outerLoops[ol].pts});
+    var outerSeats = settleOuterSeats(outerLoops, pitch, diameter);
+    for (var os = 0; os < outerSeats.length; os++) place(outerSeats[os].p[0], outerSeats[os].p[1], radius, diameter, 0);
+
+    var sourceSpines = spines.length ? spines : extractSpines(alpha, field, w, h);
+    var routes = orderedSpines(sourceSpines, pitch);
+    var aligned = routes.map(function (r) {
+      var source = r.path, left = r.left, baseline = r.baseline, junctions = r.junctions;
+      var path = source.map(function (pt, idx) {
+        var x = pt[0], y = pt[1], width = pt[2];
+        if (!idx || idx === source.length - 1 || junctions.indexOf(idx) >= 0) return [x, y, width];
+        var a = source[idx - 1], b = source[idx + 1], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+        var best = 0, score = -Infinity;
+        for (var t = -2; t <= 2; t += 0.5) {
+          var ix = Math.floor(left + x - dy * t / len), iy = Math.floor(baseline + y + dx * t / len);
+          var q = (field[iy * w + ix] || 0) - 0.18 * Math.abs(t);
+          if (q > score) { score = q; best = t; }
+        }
+        return [x - dy * best / len, y + dx * best / len, width];
+      });
+      return {
+        path: path.map(function (pt) { return [left + pt[0], baseline + pt[1], pt[2]]; }),
+        priority: r.priority
+      };
+    });
+    var silhouette = outerLoops;
+    function contains(x, y) {
+      var inside = false;
+      for (var si = 0; si < silhouette.length; si++) {
+        var pts = silhouette[si].pts;
+        for (var pi = 1; pi < pts.length; pi++) {
+          var a = pts[pi - 1], b = pts[pi];
+          if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+        }
+      }
+      return inside;
+    }
+    var clipped = extendAndClip(aligned, pitch, silhouette, contains, radius);
+
+    // Direction A: extract feasible arc intervals along each ridge (with subtle normal nudge)
+    // and place stones evenly centered inside each feasible interval.
+    var nudgeMags = [0.14, 0.28, 0.40];
+    var ds = Math.max(0.5, Math.min(1.0, radius * 0.25));
+    function samplePolyline(pts, arc, s) {
+      var lo = 1, hi = arc.length - 1;
+      while (lo < hi) {
+        var mid = (lo + hi) >> 1;
+        if (arc[mid] < s) lo = mid + 1; else hi = mid;
+      }
+      var a = pts[lo - 1], b = pts[lo];
+      var seg = arc[lo] - arc[lo - 1] || 1;
+      var t = Math.max(0, Math.min(1, (s - arc[lo - 1]) / seg));
+      var dx = b[0] - a[0], dy = b[1] - a[1], dl = Math.hypot(dx, dy) || 1;
+      return {
+        x: a[0] + t * dx,
+        y: a[1] + t * dy,
+        nx: -dy / dl,
+        ny: dx / dl
+      };
+    }
+    function evalRidgeSample(x, y, nx, ny, checkRange) {
+      var d0 = nearestDist(x, y, checkRange);
+      if (inInk(x, y, 0) && d0 >= diameter) {
+        return {x: x, y: y, d: d0, ok: true};
+      }
+      for (var mi = 0; mi < nudgeMags.length; mi++) {
+        var off = nudgeMags[mi] * radius;
+        var best = null;
+        for (var sgn = -1; sgn <= 1; sgn += 2) {
+          var cx = x + nx * off * sgn, cy = y + ny * off * sgn;
+          if (!inInk(cx, cy, radius * 0.80) || !contains(cx, cy)) continue;
+          var dc = nearestDist(cx, cy, checkRange);
+          if (dc >= diameter && (!best || dc > best.d)) best = {x: cx, y: cy, d: dc, ok: true};
+        }
+        if (best) return best;
+      }
+      return {x: x, y: y, d: d0, ok: false};
+    }
+    for (var ci = 0; ci < clipped.length; ci++) {
+      var cp = clipped[ci];
+      var rPts = cp.path.map(function (pt) { return [cp.left + pt[0], cp.baseline + pt[1]]; });
+      paths.push({kind: 'ridge', pts: rPts});
+      if (!rPts.length) continue;
+      if (rPts.length === 1) {
+        if (inInk(rPts[0][0], rPts[0][1], 0)) place(rPts[0][0], rPts[0][1], radius, diameter, 0);
+        continue;
+      }
+      var rArc = [0];
+      for (var ai = 1; ai < rPts.length; ai++) {
+        rArc.push(rArc[ai - 1] + Math.hypot(rPts[ai][0] - rPts[ai - 1][0], rPts[ai][1] - rPts[ai - 1][1]));
+      }
+      var totalArc = rArc[rArc.length - 1];
+      if (totalArc < 1e-4) continue;
+
+      var sampleCount = Math.max(2, Math.ceil(totalArc / ds) + 1);
+      var samples = [];
+      for (var si2 = 0; si2 < sampleCount; si2++) {
+        var sVal = si2 === sampleCount - 1 ? totalArc : si2 * totalArc / (sampleCount - 1);
+        var gp = samplePolyline(rPts, rArc, sVal);
+        var ev = evalRidgeSample(gp.x, gp.y, gp.nx, gp.ny, diameter);
+        samples.push({s: sVal, x: ev.x, y: ev.y, d: ev.d, ok: ev.ok});
+      }
+
+      var idx2 = 0;
+      while (idx2 < samples.length) {
+        while (idx2 < samples.length && !samples[idx2].ok) idx2++;
+        if (idx2 >= samples.length) break;
+        var i0 = idx2;
+        while (idx2 + 1 < samples.length && samples[idx2 + 1].ok) idx2++;
+        var i1 = idx2;
+        idx2++;
+
+        var sStart = samples[i0].s, sEnd = samples[i1].s, span = sEnd - sStart;
+        var blockedStart = i0 > 0, blockedEnd = i1 < samples.length - 1;
+        var gapsCount = (blockedStart ? 1 : 0) + (blockedEnd ? 1 : 0);
+        var maxK = Math.floor(span / diameter) + 1;
+        var k;
+        if (gapsCount === 2) {
+          k = Math.max(1, Math.round((span + 2 * diameter) / pitch) - 1);
+        } else if (gapsCount === 1) {
+          k = Math.max(1, Math.round((span + diameter) / pitch));
+        } else {
+          k = span < diameter ? 1 : Math.max(1, Math.round(span / pitch) + 1);
+        }
+        if (k > maxK) k = maxK;
+
+        var targets = [];
+        if (k === 1) {
+          if (gapsCount === 1) {
+            var idealInset = Math.max(0, pitch - diameter);
+            targets.push(blockedStart
+              ? Math.min(sEnd, sStart + idealInset)
+              : Math.max(sStart, sEnd - idealInset));
+          } else {
+            targets.push((sStart + sEnd) * 0.5);
+          }
+        } else {
+          var a0 = blockedStart ? (sStart - diameter) : sStart;
+          var a1 = blockedEnd ? (sEnd + diameter) : sEnd;
+          var stepS = (a1 - a0) / (k + gapsCount - 1);
+          for (var ki = 0; ki < k; ki++) {
+            var st = blockedStart ? (a0 + (ki + 1) * stepS) : (a0 + ki * stepS);
+            targets.push(Math.max(sStart, Math.min(sEnd, st)));
+          }
+        }
+
+        for (var ti = 0; ti < targets.length; ti++) {
+          var ts = targets[ti];
+          var loS = i0, hiS = i1;
+          while (loS < hiS) {
+            var midS = (loS + hiS) >> 1;
+            if (samples[midS].s < ts) loS = midS + 1; else hiS = midS;
+          }
+          var pick = samples[loS];
+          if (loS > i0 && Math.abs(samples[loS - 1].s - ts) < Math.abs(pick.s - ts)) pick = samples[loS - 1];
+          place(pick.x, pick.y, radius, diameter, 0);
+        }
+      }
+    }
+    return points;
+  }
+
+  var originalGlyph = null, inspectedLayer = null, pathOverlay = null;
+  function newGuide(width, height) {
+    originalGlyph = document.createElement('canvas');
+    originalGlyph.width = width;
+    originalGlyph.height = height;
+    var guide = originalGlyph.getContext('2d', {willReadFrequently: true});
+    guide.font = '220px OldLondon';
+    guide.fillStyle = '#48cdd5';
+    return guide;
+  }
+
+  function inspectGlyph(pitch) {
+    var mode = $('inspect').value;
+    inspectedLayer = layer;
+    if (!layer || mode === 'stones') return;
+    if (mode === 'original') { inspectedLayer = originalGlyph; return; }
+    var w = originalGlyph.width, h = originalGlyph.height;
+    var display = document.createElement('canvas');
+    display.width = w; display.height = h;
+    var g = display.getContext('2d');
+    g.globalAlpha = 0.54; g.drawImage(originalGlyph, 0, 0);
+    g.globalAlpha = 1; g.drawImage(layer, 0, 0, w, h);
+    if (mode === 'paths' && pathOverlay) {
+      g.clearRect(0, 0, w, h);
+      g.globalAlpha = 0.22; g.drawImage(originalGlyph, 0, 0);
+      g.globalAlpha = 1; g.drawImage(pathOverlay, 0, 0);
+    }
+    if (mode === 'gaps') {
+      var glyph = originalGlyph.getContext('2d').getImageData(0, 0, w, h).data;
+      var g1 = document.createElement('canvas'); g1.width = w; g1.height = h;
+      var g1c = g1.getContext('2d'); g1c.drawImage(layer, 0, 0, w, h);
+      var gems = g1c.getImageData(0, 0, w, h).data;
+      var ink = g.getImageData(0, 0, w, h);
+      var distance = new Uint16Array(w * h);
+      for (var i = 0; i < distance.length; i++) distance[i] = gems[4 * i + 3] >= 120 ? 0 : 60000;
+      for (var y = 1; y < h - 1; y++) {
+        for (var x = 1; x < w - 1; x++) {
+          var idx = y * w + x;
+          distance[idx] = Math.min(distance[idx], distance[idx - 1] + 10, distance[idx - w] + 10, distance[idx - w - 1] + 14, distance[idx - w + 1] + 14);
+        }
+      }
+      for (var y2 = h - 2; y2 > 0; y2--) {
+        for (var x2 = w - 2; x2 > 0; x2--) {
+          var idx2 = y2 * w + x2;
+          distance[idx2] = Math.min(distance[idx2], distance[idx2 + 1] + 10, distance[idx2 + w] + 10, distance[idx2 + w - 1] + 14, distance[idx2 + w + 1] + 14);
+        }
+      }
+      for (var i2 = 0; i2 < distance.length; i2++) {
+        var j = i2 * 4, inside = glyph[j + 3] >= 128;
+        if (inside && distance[i2] > pitch * 5.5) ink.data.set([255, 54, 94, 255], j);
+        else if (!inside && gems[j + 3] >= 145) ink.data.set([255, 173, 49, 255], j);
+      }
+      g.putImageData(ink, 0, 0);
+    }
+    inspectedLayer = display;
+  }
+
+  // Chrome 61 safe glyph bounding box measurement (falls back cleanly if actualBoundingBox* is missing)
+  function measureGlyphBox(g, c, fontPx) {
+    var met = g.measureText(c);
+    var hasBox = typeof met.actualBoundingBoxLeft === 'number' && isFinite(met.actualBoundingBoxLeft) &&
+                 typeof met.actualBoundingBoxRight === 'number' && isFinite(met.actualBoundingBoxRight) &&
+                 typeof met.actualBoundingBoxAscent === 'number' && isFinite(met.actualBoundingBoxAscent) &&
+                 typeof met.actualBoundingBoxDescent === 'number' && isFinite(met.actualBoundingBoxDescent);
+    if (hasBox) {
+      return {
+        width: met.width,
+        left: met.actualBoundingBoxLeft,
+        right: met.actualBoundingBoxRight,
+        ascent: met.actualBoundingBoxAscent,
+        descent: met.actualBoundingBoxDescent
+      };
+    }
+    var pad = Math.ceil(fontPx * 0.14);
+    return {
+      width: met.width,
+      left: pad,
+      right: Math.ceil(met.width + pad),
+      ascent: Math.ceil(fontPx * 0.85),
+      descent: Math.ceil(fontPx * 0.28)
+    };
+  }
+
+  // Explicit per-character tracking (14px) for consistent Chrome 61+ width measurement
+  function measureLineChars(g, line) {
+    var TRACK = 14;
+    g.font = '220px OldLondon';
+    var chars = Array.from(line);
+    var xs = [], bounds = [];
+    var minX = Infinity, maxX = -Infinity, curX = 0;
+    for (var i = 0; i < chars.length; i++) {
+      var c = chars[i];
+      var cg = customGlyphs[c];
+      if (cg) {
+        xs.push(curX);
+        bounds.push([cg.left, cg.right]);
+        minX = Math.min(minX, curX - cg.left);
+        maxX = Math.max(maxX, curX + cg.right);
+        curX += cg.advance + TRACK;
+        continue;
+      }
+      xs.push(curX);
+      var met = measureGlyphBox(g, c, 220);
+      if (/\s/.test(c)) {
+        bounds.push(null);
+      } else {
+        bounds.push([met.left, met.right]);
+        minX = Math.min(minX, curX - met.left);
+        maxX = Math.max(maxX, curX + met.right);
+      }
+      curX += met.width + TRACK;
+    }
+    var advance = Math.max(0, curX - (chars.length ? TRACK : 0));
+    if (!isFinite(minX)) return {chars: chars, xs: xs, bounds: bounds, left: 0, right: 0, width: 0, advance: advance};
+    return {chars: chars, xs: xs, bounds: bounds, left: minX, right: maxX, width: maxX - minX, advance: advance};
+  }
+
+  function makeLayer() {
+    layer = null;
+    stoneLayout = null;
+    $('diamValue').value = $('diam').value + '%';
+    $('sizeValue').value = Number($('size').value) + '%';
+    $('pitchValue').value = $('pitch').value + '%';
+    pathOverlay = null;
+    var upper = $('uppercase').checked;
+    var fitWidth = $('fitWidth').checked;
+    $('words').setAttribute('autocapitalize', upper ? 'characters' : 'off');
+    var raw = $('words').value.trim();
+    var input = upper ? raw.toUpperCase() : raw;
+    if (!ready || !input) {
+      status.textContent = ready ? '输入文字即可添加水钻字。' : '正在载入字体…';
+      return;
+    }
+    var charsAll = Array.from(input);
+    for (var ci = 0; ci < charsAll.length; ci++) {
+      if (!/\s/.test(charsAll[ci]) && !supported.has(charsAll[ci].codePointAt(0))) {
+        status.textContent = '有字符超出 Old London 字库，请换成支持的字母、数字或符号。';
+        return;
+      }
+    }
+    var lines = input.split(/\r?\n/);
+    if (lines.length > 5) {
+      status.textContent = '最多支持 5 行文字。';
+      return;
+    }
+    var font = 220, leading = 211, pad = 40;
+    var mask = document.createElement('canvas');
+    var m = mask.getContext('2d', {willReadFrequently: true});
+    var workLines = fitWidth ? lines.map(function (line) { return line.trim(); }) : lines;
+    var infos = workLines.map(function (line) { return measureLineChars(m, line); });
+    if (fitWidth && infos.filter(function (b) { return b.width > 0; }).length > 1) {
+      var targetInkW = 0;
+      for (var ti = 0; ti < infos.length; ti++) if (infos[ti].width > targetInkW) targetInkW = infos[ti].width;
+      for (var fi = 0; fi < infos.length; fi++) {
+        var info = infos[fi];
+        if (info.chars.length <= 1 || !info.width || info.width >= targetInkW) continue;
+        var delta = (targetInkW - info.width) / (info.chars.length - 1);
+        info.xs = info.xs.map(function (x, idx) { return x + idx * delta; });
+        var minX = Infinity, maxX = -Infinity;
+        info.bounds.forEach(function (b, idx) {
+          if (!b) return;
+          minX = Math.min(minX, info.xs[idx] - b[0]);
+          maxX = Math.max(maxX, info.xs[idx] + b[1]);
+        });
+        info.left = minX;
+        info.right = maxX;
+        info.width = maxX - minX;
+      }
+    }
+    var maxWidth = 10;
+    for (var mi = 0; mi < infos.length; mi++) {
+      var bw = fitWidth ? infos[mi].width : Math.max(infos[mi].width, infos[mi].advance);
+      if (bw > maxWidth) maxWidth = bw;
+    }
+    var logicalW = Math.ceil(maxWidth + pad * 2);
+    var logicalH = leading * (lines.length - 1) + font + pad * 2;
+    mask.width = logicalW;
+    mask.height = logicalH;
+    mask.logicalWidth = logicalW;
+    mask.logicalHeight = logicalH;
+    var guide = newGuide(logicalW, logicalH);
+    guide.textAlign = 'left';
+    pathOverlay = document.createElement('canvas');
+    pathOverlay.width = logicalW;
+    pathOverlay.height = logicalH;
+    var pg = pathOverlay.getContext('2d');
+    var colorMode = selectedColor();
+    var cache = new Map();
+    var spacing = Number($('pitch').value) / 100;
+    var diamScale = Number($('diam').value) / 100;
+    var spanX = Math.max(1, logicalW - pad * 2), spanY = Math.max(1, logicalH - pad * 2);
+    var allStones = [];
+
+    for (var row = 0; row < infos.length; row++) {
+      var rowInfo = infos[row];
+      var baseline = pad + font * 0.8 + row * leading;
+      var startX = fitWidth
+        ? (logicalW - rowInfo.width) / 2 - rowInfo.left
+        : (logicalW - rowInfo.advance) / 2;
+      for (var i = 0; i < rowInfo.chars.length; i++) {
+        var c = rowInfo.chars[i];
+        var left = startX + rowInfo.xs[i];
+        var cgGlyph = customGlyphs[c];
+        if (cgGlyph) cgGlyph.draw(guide, left, baseline);
+        else guide.fillText(c, left, baseline);
+        if (/\s/.test(c)) continue;
+        if (!cache.has(c)) {
+          var glyph = document.createElement('canvas'), gctx = glyph.getContext('2d');
+          gctx.font = font + 'px OldLondon';
+          var metrics = cgGlyph
+            ? {left: cgGlyph.left, right: cgGlyph.right, ascent: cgGlyph.ascent, descent: cgGlyph.descent}
+            : measureGlyphBox(gctx, c, font);
+          var gx0 = Math.ceil(metrics.left) + 5, gy0 = Math.ceil(metrics.ascent) + 5;
+          glyph.width = Math.max(10, gx0 + Math.ceil(metrics.right) + 5);
+          glyph.height = Math.max(10, gy0 + Math.ceil(metrics.descent) + 5);
+          gctx.font = font + 'px OldLondon';
+          if (cgGlyph) cgGlyph.draw(gctx, gx0, gy0);
+          else gctx.fillText(c, gx0, gy0);
+          var alpha = gctx.getImageData(0, 0, glyph.width, glyph.height).data;
+          var sgEntry = strokeGlyphs[c];
+          var spineList = cgGlyph ? cgGlyph.spines : (sgEntry && sgEntry[1] ? sgEntry[1] : []);
+          var spines = spineList.map(function (path) { return {path: path, left: gx0, baseline: gy0}; });
+          var paths = [];
+          var stones = fontContours(alpha, glyph.width, glyph.height, spacing, spines, diamScale, paths);
+          var overlay = document.createElement('canvas');
+          overlay.width = glyph.width; overlay.height = glyph.height;
+          var cg = overlay.getContext('2d'); cg.lineWidth = 1.3;
+          for (var pIdx = 0; pIdx < paths.length; pIdx++) {
+            var pItem = paths[pIdx];
+            cg.strokeStyle = pItem.kind === 'edge' ? '#45d6df' : '#ffb947';
+            cg.beginPath();
+            for (var pk = 0; pk < pItem.pts.length; pk++) {
+              if (pk) cg.lineTo(pItem.pts[pk][0], pItem.pts[pk][1]);
+              else cg.moveTo(pItem.pts[pk][0], pItem.pts[pk][1]);
+            }
+            cg.stroke();
+          }
+          cg.fillStyle = '#fff';
+          for (var s0 = 0; s0 < stones.length; s0++) {
+            cg.beginPath(); cg.arc(stones[s0][0], stones[s0][1], 1.25, 0, TAU); cg.fill();
+          }
+          cache.set(c, {overlay: overlay, stones: stones, x: gx0, y: gy0, count: stones.length});
+        }
+        var item = cache.get(c);
+        var ox = left - item.x, oy = baseline - item.y;
+        for (var sIdx = 0; sIdx < item.stones.length; sIdx++) {
+          var st = item.stones[sIdx];
+          var gx = ox + st[0], gy = oy + st[1], r = st[2];
+          var hash = stoneHash(gx, gy, sIdx);
+          var jx = ((hash & 31) / 31 - 0.5) * 0.26, jy = (((hash >>> 5) & 31) / 31 - 0.5) * 0.26;
+          var t = ((gx - pad) / spanX) * 0.82 + ((gy - pad) / spanY) * 0.26;
+          var hue = ((348 + t * 320) % 360 + 360) % 360;
+          allStones.push({gx: gx, gy: gy, r: r, jx: jx, jy: jy, hue: hue, hash: hash});
+        }
+        pg.drawImage(item.overlay, ox, oy);
+      }
+    }
+    var count = allStones.length;
+    if (count) {
+      stoneLayout = {w: logicalW, h: logicalH, stones: allStones, colorMode: colorMode};
+      renderStones(m, stoneLayout, 1, 0, 0, false);
+      layer = mask;
+    }
+    status.textContent = count ? count.toLocaleString('zh-CN') + ' 颗水钻 · 拖动文字调整位置' : '当前字符没有可用的笔画。';
+  }
+
+  function geometry(w, h) {
+    if (!layer) return null;
+    if (w === undefined) w = canvas.width;
+    if (h === undefined) h = canvas.height;
+    var lw = layer.logicalWidth || layer.width, lh = layer.logicalHeight || layer.height;
+    var swap = turns % 2 === 1;
+    var bw = swap ? lh : lw;
+    var bh = swap ? lw : lh;
+    var scale = Math.min(w, h) * Number($('size').value) / 22000;
+    return {x: center[0] * w, y: center[1] * h, w: lw * scale, h: lh * scale, bw: bw * scale, bh: bh * scale, scale: scale};
+  }
+
+  var filmPresets = {
+    none:     {grain:0,  bloom:0,  contrast:1.00, lift:0,     whitePt:1.000, rolloff:0,    sat:1.00, wb:[0,0],   sh:[0,0,0],    hi:[0,0,0],     greenDesat:0,    greenShift:[0,0],  chrome:0,    soft:0,    halation:0,    vig:0,    gScale:1.10, tint:[1.00,0.88,0.72]},
+    instax:   {grain:68, bloom:22, contrast:1.12, lift:0.032, whitePt:0.985, rolloff:0.14, sat:0.91, wb:[2,-4],  sh:[-4,8,-3],  hi:[10,5,-6],   greenDesat:0.28, greenShift:[4,-4],  chrome:0.25, soft:0.08, halation:0.18, vig:0.30, gScale:1.22, tint:[1.00,0.88,0.68]},
+    polaroid: {grain:96, bloom:38, contrast:0.92, lift:0.098, whitePt:0.935, rolloff:0.22, sat:0.78, wb:[5,-9],  sh:[-11,9,7],  hi:[16,10,-15], greenDesat:0.65, greenShift:[8,-6],  chrome:0.20, soft:0.22, halation:0.10, vig:0.36, gScale:1.52, tint:[1.00,0.84,0.58]},
+    cinestill:{grain:56, bloom:72, contrast:0.98, lift:0.068, whitePt:0.955, rolloff:0.24, sat:0.86, wb:[8,-12], sh:[6,1,-6],   hi:[20,7,-16],  greenDesat:0.42, greenShift:[10,-8], chrome:0.30, soft:0.16, halation:0.65, vig:0.36, gScale:1.18, tint:[1.00,0.68,0.36]}
+  };
+  var processedPhoto = null, previewSource = null, photoFrame = 0;
+
+  function photoBase(exporting) {
+    if (exporting) return photo;
+    var maxDim = 1400;
+    var longest = Math.max(photo.naturalWidth, photo.naturalHeight);
+    if (longest <= maxDim) return photo;
+    if (previewSource && previewSource.image === photo) return previewSource.canvas;
+    var s = maxDim / longest;
+    var c = document.createElement('canvas');
+    c.width = Math.round(photo.naturalWidth * s);
+    c.height = Math.round(photo.naturalHeight * s);
+    c.getContext('2d').drawImage(photo, 0, 0, c.width, c.height);
+    previewSource = {image: photo, canvas: c};
+    return c;
+  }
+
+  function blurPyramid(input, div) {
+    var t1 = document.createElement('canvas');
+    t1.width = Math.max(12, Math.round(input.width / div));
+    t1.height = Math.max(12, Math.round(input.height / div));
+    var g1 = t1.getContext('2d');
+    g1.imageSmoothingEnabled = true; g1.imageSmoothingQuality = 'high';
+    g1.drawImage(input, 0, 0, t1.width, t1.height);
+    var t2 = document.createElement('canvas');
+    t2.width = input.width; t2.height = input.height;
+    var g2 = t2.getContext('2d');
+    g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = 'high';
+    g2.drawImage(t1, 0, 0, t2.width, t2.height);
+    return t2;
+  }
+
+  function applySoftness(g, src, w, h, amount) {
+    if (amount <= 0) return;
+    var sw = Math.max(48, Math.round(w / 5)), sh = Math.max(48, Math.round(h / 5));
+    var tmp = document.createElement('canvas');
+    tmp.width = sw; tmp.height = sh;
+    var tg = tmp.getContext('2d');
+    tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'high';
+    tg.drawImage(src, 0, 0, sw, sh);
+    g.save();
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.globalAlpha = amount;
+    g.drawImage(tmp, 0, 0, w, h);
+    g.restore();
+  }
+
+  function applyHalationAndBloom(g, src, w, h, bloomStrength, p) {
+    if (bloomStrength <= 0) return;
+    var bw = Math.max(48, Math.round(w / 6)), bh = Math.max(48, Math.round(h / 6));
+    var hi = document.createElement('canvas');
+    hi.width = bw; hi.height = bh;
+    var hg = hi.getContext('2d', {willReadFrequently: true});
+    hg.drawImage(src, 0, 0, bw, bh);
+    var raw = hg.getImageData(0, 0, bw, bh);
+    var bloomImg = hg.createImageData(bw, bh), bd = bloomImg.data;
+    var halImg = p.halation > 0 ? hg.createImageData(bw, bh) : null;
+    var hd = halImg ? halImg.data : null;
+    var sd = raw.data, tint = p.tint;
+    for (var i = 0; i < sd.length; i += 4) {
+      var r = sd[i], gr = sd[i + 1], b = sd[i + 2];
+      var luma = (0.299 * r + 0.587 * gr + 0.114 * b) / 255;
+      if (luma > 0.50) {
+        var k = Math.pow((luma - 0.50) / 0.50, 1.5);
+        bd[i]     = Math.min(255, r  * k * tint[0]);
+        bd[i + 1] = Math.min(255, gr * k * tint[1]);
+        bd[i + 2] = Math.min(255, b  * k * tint[2]);
+        bd[i + 3] = 255;
+      }
+      if (hd && luma > 0.66) {
+        var kh = Math.pow((luma - 0.66) / 0.34, 2.0);
+        hd[i]     = Math.min(255, r * kh * 1.15);
+        hd[i + 1] = Math.min(255, gr * kh * 0.28);
+        hd[i + 2] = Math.min(255, b * kh * 0.08);
+        hd[i + 3] = 255;
+      }
+    }
+    hg.putImageData(bloomImg, 0, 0);
+    var tight = blurPyramid(hi, 2.2);
+    var wide = blurPyramid(blurPyramid(hi, 3.2), 2.2);
+    g.save();
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.globalCompositeOperation = 'screen';
+    g.globalAlpha = Math.min(0.85, bloomStrength * 0.52);
+    g.drawImage(tight, 0, 0, w, h);
+    g.globalAlpha = Math.min(0.75, bloomStrength * 0.46);
+    g.drawImage(wide, 0, 0, w, h);
+    if (halImg) {
+      var hc = document.createElement('canvas');
+      hc.width = bw; hc.height = bh;
+      hc.getContext('2d').putImageData(halImg, 0, 0);
+      var halGlow = blurPyramid(hc, 1.8);
+      g.globalAlpha = Math.min(0.75, bloomStrength * p.halation * 0.95);
+      g.drawImage(halGlow, 0, 0, w, h);
+    }
+    g.restore();
+  }
+
+  function applyFilmGrain(g, src, w, h, strength, gScale) {
+    if (strength <= 0) return;
+    var step = Math.max(1, Math.min(w, h) / 620) * (gScale || 1.1);
+    var gw = Math.max(64, Math.round(w / step)), gh = Math.max(64, Math.round(h / step));
+    var gc = document.createElement('canvas');
+    gc.width = gw; gc.height = gh;
+    var gg = gc.getContext('2d', {willReadFrequently: true});
+    gg.drawImage(src, 0, 0, gw, gh);
+    var lumData = gg.getImageData(0, 0, gw, gh).data;
+    var img = gg.createImageData(gw, gh), d = img.data;
+    var amp = 58 * Math.min(1.5, strength);
+    var s = (0x9e3779b9 ^ (gw * 73856093) ^ (gh * 19349663)) >>> 0 || 1;
+    function next() { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }
+    for (var i = 0; i < d.length; i += 4) {
+      var l = (0.299 * lumData[i] + 0.587 * lumData[i + 1] + 0.114 * lumData[i + 2]) / 255;
+      var wLuma = 0.34 + 0.66 * Math.sin(Math.pow(Math.max(0.02, Math.min(0.98, l)), 0.85) * Math.PI);
+      var localAmp = amp * wLuma;
+      var n = ((next() + next() + next()) / 3 - 0.5) * 2;
+      var cr = (next() - 0.5) * 0.40;
+      var cg = (next() - 0.5) * 0.26;
+      var cb = (next() - 0.5) * 0.44;
+      d[i]     = Math.max(0, Math.min(255, 128 + (n + cr) * localAmp));
+      d[i + 1] = Math.max(0, Math.min(255, 128 + (n + cg) * localAmp));
+      d[i + 2] = Math.max(0, Math.min(255, 128 + (n + cb) * localAmp));
+      d[i + 3] = 255;
+    }
+    gg.putImageData(img, 0, 0);
+    g.save();
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.globalCompositeOperation = 'overlay';
+    g.globalAlpha = Math.min(0.84, 0.56 * strength);
+    g.drawImage(gc, 0, 0, w, h);
+    if (strength > 0.35) {
+      g.globalCompositeOperation = 'soft-light';
+      g.globalAlpha = Math.min(0.48, 0.26 * strength);
+      g.drawImage(gc, 0, 0, w, h);
+    }
+    g.restore();
+  }
+
+  function adjustedPhoto(exporting) {
+    var ev = Number($('ev').value), hue = Number($('hue').value);
+    var film = selectedFilm(), p = filmPresets[film] || filmPresets.none;
+    var grain = p.grain / 100, bloom = p.bloom / 100;
+    if (!ev && !hue && film === 'none') return photo;
+    var key = [exporting ? 1 : 0, ev, hue, film].join('|');
+    if (processedPhoto && processedPhoto.image === photo && processedPhoto.key === key) return processedPhoto.canvas;
+    var src = photoBase(exporting);
+    var output = (!exporting && processedPhoto && processedPhoto.canvas) ? processedPhoto.canvas : document.createElement('canvas');
+    var w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+    output.width = w; output.height = h;
+    var g = output.getContext('2d', {willReadFrequently: true});
+    g.drawImage(src, 0, 0, w, h);
+    if (p.soft > 0) applySoftness(g, output, w, h, p.soft);
+    if (ev || hue || film !== 'none') {
+      var frame = g.getImageData(0, 0, w, h), pixels = frame.data;
+      var gain = Math.pow(2, ev);
+      var lutR = new Uint8ClampedArray(256), lutG = new Uint8ClampedArray(256), lutB = new Uint8ClampedArray(256);
+      var span = p.whitePt - p.lift;
+      for (var n = 0; n < 256; n++) {
+        var v = n / 255;
+        var lin = (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)) * gain;
+        var s = lin <= 0.0031308 ? 12.92 * lin : 1.055 * Math.pow(Math.max(0, lin), 1 / 2.4) - 0.055;
+        s = Math.max(0, Math.min(1, s));
+        if (p.contrast !== 1) s = Math.max(0, Math.min(1, (s - 0.5) * p.contrast + 0.5));
+        if (p.rolloff > 0 && s > 0.62) {
+          var rt = (s - 0.62) / 0.38;
+          s = 0.62 + 0.38 * (rt - p.rolloff * rt * rt * (1 - 0.5 * rt));
+        }
+        var base = (p.lift + s * span) * 255;
+        var shW = (1 - s) * (1 - s), midW = 4 * s * (1 - s), hiW = s * s;
+        lutR[n] = Math.max(0, Math.min(255, base + p.sh[0] * shW + p.wb[0] * midW + p.hi[0] * hiW));
+        lutG[n] = Math.max(0, Math.min(255, base + p.sh[1] * shW + p.hi[1] * hiW));
+        lutB[n] = Math.max(0, Math.min(255, base + p.sh[2] * shW + p.wb[1] * midW + p.hi[2] * hiW));
+      }
+      var sat = p.sat, gDesat = p.greenDesat, gShR = p.greenShift[0], gShB = p.greenShift[1], chrome = p.chrome;
+      for (var i = 0; i < pixels.length; i += 4) {
+        var r = lutR[pixels[i]], gr = lutG[pixels[i + 1]], b = lutB[pixels[i + 2]];
+        if (gDesat > 0 && gr > r && gr > b) {
+          var gDom = (gr - Math.max(r, b)) / 255;
+          gr -= gDom * gDesat * 95;
+          r += gDom * gShR;
+          b += gDom * gShB;
+        }
+        if (chrome > 0) {
+          var hi = Math.max(r, gr, b), lo = Math.min(r, gr, b), ch = (hi - lo) / 255;
+          if (ch > 0.34) {
+            var k = 1 - (ch - 0.34) * chrome * 0.28;
+            r *= k; gr *= k; b *= k;
+          }
+        }
+        if (sat !== 1) {
+          var luma = 0.299 * r + 0.587 * gr + 0.114 * b;
+          r  = luma + (r  - luma) * sat;
+          gr = luma + (gr - luma) * sat;
+          b  = luma + (b  - luma) * sat;
+        }
+        if (hue) {
+          var high = Math.max(r, gr, b), low = Math.min(r, gr, b), d = high - low;
+          if (d > 0.001) {
+            var initial = high === r ? (gr - b) / d : high === gr ? 2 + (b - r) / d : 4 + (r - gr) / d;
+            var hv = (initial + hue / 60 + 12) % 6, x = d * (1 - Math.abs(hv % 2 - 1)) + low;
+            r  = hv < 1 || hv >= 5 ? high : hv < 2 || hv >= 4 ? x : low;
+            gr = hv < 1 ? x : hv < 3 ? high : hv < 4 ? x : low;
+            b  = hv < 2 ? low : hv < 3 ? x : hv < 5 ? high : x;
+          }
+        }
+        pixels[i] = r; pixels[i + 1] = gr; pixels[i + 2] = b;
+      }
+      g.putImageData(frame, 0, 0);
+    }
+    if (p.vig > 0) {
+      var cx = w / 2, cy = h / 2, rad = Math.hypot(cx, cy);
+      var vg = g.createRadialGradient(cx, cy, rad * 0.38, cx, cy, rad);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(12,8,6,' + p.vig + ')');
+      g.fillStyle = vg;
+      g.fillRect(0, 0, w, h);
+    }
+    applyHalationAndBloom(g, output, w, h, bloom, p);
+    applyFilmGrain(g, output, w, h, grain, p.gScale);
+    if (!exporting) processedPhoto = {image: photo, key: key, canvas: output};
+    return output;
+  }
+
+  function updatePhotoControls() {
+    $('evValue').value = Number($('ev').value).toFixed(1) + ' EV';
+    $('hueValue').value = $('hue').value + '°';
+    cancelAnimationFrame(photoFrame);
+    photoFrame = requestAnimationFrame(function () { draw(false); });
+  }
+
+  ['ev', 'hue'].forEach(function (id) { $(id).addEventListener('input', updatePhotoControls); });
+  var filmRadios = document.querySelectorAll('input[name="film"]');
+  for (var fr = 0; fr < filmRadios.length; fr++) {
+    filmRadios[fr].addEventListener('change', updatePhotoControls);
+  }
+
+  function draw(exporting) {
+    if (photo) {
+      if (canvas.width !== photo.naturalWidth || canvas.height !== photo.naturalHeight) {
+        canvas.width = photo.naturalWidth; canvas.height = photo.naturalHeight;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(adjustedPhoto(exporting), 0, 0, canvas.width, canvas.height);
+    } else {
+      canvas.width = 900; canvas.height = 700;
+      var bg = ctx.createLinearGradient(0, 0, 900, 700);
+      bg.addColorStop(0, '#221d26'); bg.addColorStop(0.6, '#131219'); bg.addColorStop(1, '#09090c');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 900, 700);
+    }
+    var box = geometry();
+    if (box) {
+      ctx.save(); ctx.translate(box.x, box.y);
+      if (turns) ctx.rotate(-turns * Math.PI / 2);
+      if ((exporting || $('inspect').value === 'stones') && stoneLayout) {
+        renderStones(ctx, stoneLayout, box.scale, -box.w / 2, -box.h / 2, exporting);
+      } else {
+        ctx.drawImage(exporting ? layer : (inspectedLayer || layer), -box.w / 2, -box.h / 2, box.w, box.h);
+      }
+      ctx.restore();
+    }
+    saveBtn.disabled = !box;
+  }
+
+  var pendingAutoFit = false;
+  function fitSizeToPhoto() {
+    if (!photo || !layer) return;
+    var lw = layer.logicalWidth || layer.width, lh = layer.logicalHeight || layer.height;
+    var swap = turns % 2 === 1;
+    var bw = swap ? lh : lw;
+    var bh = swap ? lw : lh;
+    var pw = photo.naturalWidth, ph = photo.naturalHeight;
+    var minDim = Math.min(pw, ph);
+    if (!bw || !bh || !minDim) return;
+    var targetScale = Math.min(pw * 0.82 / bw, ph * 0.78 / bh);
+    var el = $('size');
+    var fitted = Math.max(Number(el.min), Math.min(Number(el.max), Math.round(targetScale * 22000 / minDim)));
+    el.value = String(fitted);
+    $('sizeValue').value = fitted + '%';
+    pendingAutoFit = false;
+  }
+
+  function schedule() {
+    cancelAnimationFrame(queued);
+    queued = requestAnimationFrame(function () {
+      makeLayer();
+      if (pendingAutoFit && layer) fitSizeToPhoto();
+      var pitch = 5 * 1.5 * Number($('pitch').value) / 100;
+      inspectGlyph(pitch);
+      draw(false);
+    });
+  }
+
+  // Chrome 61 compatible image loader (works with or without image.decode)
+  function loadImageFromUrl(url) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('Image load failed')); };
+      img.src = url;
+    });
+  }
+
+  $('photo').addEventListener('change', async function (e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    var version = ++uploadVersion;
+    var url = URL.createObjectURL(file);
+    try {
+      var image = await loadImageFromUrl(url);
+      if (version !== uploadVersion) return;
+      photo = image;
+      processedPhoto = null;
+      previewSource = null;
+      pendingAutoFit = true;
+      $('uploadBtn').classList.remove('primary');
+      saveBtn.classList.add('primary');
+      $('ev').disabled = false;
+      $('hue').disabled = false;
+      $('ev').value = '0';
+      $('hue').value = '0';
+      if (layer) fitSizeToPhoto();
+      updatePhotoControls();
+      schedule();
+    } catch (err) {
+      if (version === uploadVersion) status.textContent = '无法读取此图片，请尝试 JPG、PNG 或 WebP。';
+    } finally {
+      URL.revokeObjectURL(url);
+      if (version === uploadVersion) e.target.value = '';
+    }
+  });
+
+  var wordsEl = $('words');
+  var caret = null;
+  function rememberCaret() { caret = [wordsEl.selectionStart, wordsEl.selectionEnd]; }
+  ['input', 'click', 'keyup', 'select', 'blur'].forEach(function (ev) { wordsEl.addEventListener(ev, rememberCaret); });
+
+  $('insertCross').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  $('insertCross').addEventListener('click', function () {
+    var active = document.activeElement === wordsEl;
+    var sel = active ? [wordsEl.selectionStart, wordsEl.selectionEnd] : (caret || [wordsEl.value.length, wordsEl.value.length]);
+    var start = sel[0], end = sel[1];
+    var maxLen = wordsEl.maxLength > 0 ? wordsEl.maxLength : 100;
+    if (wordsEl.value.length - (end - start) + 1 > maxLen) return;
+    wordsEl.value = wordsEl.value.slice(0, start) + LATIN_CROSS + wordsEl.value.slice(end);
+    var pos = start + 1;
+    caret = [pos, pos];
+    if (active) wordsEl.setSelectionRange(pos, pos);
+    schedule();
+  });
+
+  ['words', 'inspect', 'diam', 'pitch'].forEach(function (id) { $(id).addEventListener('input', schedule); });
+  $('size').addEventListener('input', function () { $('sizeValue').value = $('size').value + '%'; draw(false); });
+  ['uppercase', 'fitWidth'].forEach(function (id) { $(id).addEventListener('change', schedule); });
+  var colorRadios = document.querySelectorAll('input[name="color"]');
+  for (var cr = 0; cr < colorRadios.length; cr++) colorRadios[cr].addEventListener('change', schedule);
+
+  $('center').addEventListener('click', function () { center = [0.5, 0.5]; draw(false); });
+  $('rotate').addEventListener('click', function () { turns = (turns + 1) % 4; draw(false); });
+
+  function pointerCoords(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect();
+    return [(clientX - rect.left) * canvas.width / rect.width, (clientY - rect.top) * canvas.height / rect.height];
+  }
+  function startDrag(id, clientX, clientY) {
+    var box = geometry();
+    if (!box || drag) return false;
+    var pt = pointerCoords(clientX, clientY);
+    var dx = pt[0] - box.x, dy = pt[1] - box.y;
+    if (Math.abs(dx) > box.bw / 2 || Math.abs(dy) > box.bh / 2) return false;
+    drag = {id: id, dx: dx, dy: dy};
+    return true;
+  }
+  function moveDrag(id, clientX, clientY) {
+    if (!drag || drag.id !== id) return;
+    var pt = pointerCoords(clientX, clientY);
+    center = [
+      Math.max(0, Math.min(1, (pt[0] - drag.dx) / canvas.width)),
+      Math.max(0, Math.min(1, (pt[1] - drag.dy) / canvas.height))
+    ];
+    draw(false);
+  }
+  function endDrag() { drag = null; }
+
+  if (window.PointerEvent) {
+    canvas.addEventListener('pointerdown', function (e) {
+      if (startDrag(e.pointerId, e.clientX, e.clientY) && canvas.setPointerCapture) {
+        canvas.setPointerCapture(e.pointerId);
+      }
+    });
+    canvas.addEventListener('pointermove', function (e) { moveDrag(e.pointerId, e.clientX, e.clientY); });
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+    canvas.addEventListener('lostpointercapture', endDrag);
+  } else {
+    canvas.addEventListener('touchstart', function (e) {
+      var t = e.changedTouches[0];
+      if (t && startDrag(t.identifier, t.clientX, t.clientY)) e.preventDefault();
+    }, {passive: false});
+    canvas.addEventListener('touchmove', function (e) {
+      var t = e.changedTouches[0];
+      if (t && drag && drag.id === t.identifier) { e.preventDefault(); moveDrag(t.identifier, t.clientX, t.clientY); }
+    }, {passive: false});
+    canvas.addEventListener('touchend', endDrag);
+    canvas.addEventListener('touchcancel', endDrag);
+  }
+
+  // Export modal + Xiaohongshu MiniTool saveImageToPhotosAlbum / writeTempFile integration
+  var exportSheet = $('exportSheet');
+  var exportImg = $('exportImage');
+  var saveAlbumBtn = $('saveAlbum');
+  var exportCanvas = null;
+  var exportBlobUrl = '';
+
+  function closeExportModal() {
+    exportSheet.hidden = true;
+    exportImg.removeAttribute('src');
+    exportCanvas = null;
+    saveAlbumBtn.disabled = false;
+    saveAlbumBtn.textContent = '保存到相册';
+    if (exportBlobUrl) {
+      var old = exportBlobUrl;
+      exportBlobUrl = '';
+      setTimeout(function () { URL.revokeObjectURL(old); }, 1000);
+    }
+  }
+
+  $('closeExport').addEventListener('click', closeExportModal);
+  exportSheet.addEventListener('click', function (e) {
+    if (e.target === exportSheet) closeExportModal();
+  });
+
+  saveBtn.addEventListener('click', function () {
+    try {
+      var out = document.createElement('canvas');
+      out.width = photo ? photo.naturalWidth : 900;
+      out.height = photo ? photo.naturalHeight : 700;
+      var og = out.getContext('2d');
+      og.imageSmoothingEnabled = true;
+      og.imageSmoothingQuality = 'high';
+      if (photo) {
+        og.drawImage(adjustedPhoto(true), 0, 0, out.width, out.height);
+      } else {
+        var bg = og.createLinearGradient(0, 0, out.width, out.height);
+        bg.addColorStop(0, '#221d26'); bg.addColorStop(0.6, '#131219'); bg.addColorStop(1, '#09090c');
+        og.fillStyle = bg; og.fillRect(0, 0, out.width, out.height);
+      }
+      var box = geometry(out.width, out.height);
+      if (box) {
+        og.save();
+        og.translate(box.x, box.y);
+        if (turns) og.rotate(-turns * Math.PI / 2);
+        if (stoneLayout) renderStones(og, stoneLayout, box.scale, -box.w / 2, -box.h / 2, true);
+        else og.drawImage(layer, -box.w / 2, -box.h / 2, box.w, box.h);
+        og.restore();
+      }
+      exportCanvas = out;
+      if (typeof out.toBlob === 'function') {
+        out.toBlob(function (blob) {
+          if (!blob) { status.textContent = '导出失败，请尝试分辨率较小的图片。'; return; }
+          if (exportBlobUrl) URL.revokeObjectURL(exportBlobUrl);
+          exportBlobUrl = URL.createObjectURL(blob);
+          exportImg.src = exportBlobUrl;
+          saveAlbumBtn.disabled = false;
+          saveAlbumBtn.textContent = '保存到相册';
+          exportSheet.hidden = false;
+        }, 'image/png');
+      } else {
+        exportImg.src = out.toDataURL('image/png');
+        saveAlbumBtn.disabled = false;
+        saveAlbumBtn.textContent = '保存到相册';
+        exportSheet.hidden = false;
+      }
+    } catch (err) {
+      status.textContent = '导出失败，请尝试分辨率较小的图片。';
+    }
+  });
+
+  saveAlbumBtn.addEventListener('click', async function () {
+    if (!exportCanvas || saveAlbumBtn.disabled) return;
+    var mt = window.xhs && window.xhs.miniTool;
+    if (!mt || typeof mt.saveImageToPhotosAlbum !== 'function') {
+      saveAlbumBtn.textContent = '请在小红书内保存';
+      status.textContent = '当前非小红书小工具容器环境，请在小红书 App 内保存到相册。';
+      return;
+    }
+    var buildVer = await getBuildVersion();
+    if (buildVer && !isClientVersionAtLeast(buildVer, 9420)) {
+      saveAlbumBtn.textContent = '请升级小红书版本';
+      status.textContent = '当前小红书版本低于 9.42，请升级后保存到相册。';
+      return;
+    }
+    saveAlbumBtn.disabled = true;
+    saveAlbumBtn.textContent = '正在保存…';
+    try {
+      var dataUrl = exportCanvas.toDataURL('image/png');
+      var filePath = dataUrl;
+      if (typeof mt.writeTempFile === 'function') {
+        var tmp = await mt.writeTempFile({data: dataUrl});
+        if (tmp && tmp.filePath) filePath = tmp.filePath;
+      }
+      await mt.saveImageToPhotosAlbum({filePath: filePath});
+      saveAlbumBtn.textContent = '已保存到相册';
+      status.textContent = '已保存原图至系统相册。';
+      setTimeout(function () {
+        if (!exportSheet.hidden) {
+          saveAlbumBtn.disabled = false;
+          saveAlbumBtn.textContent = '保存到相册';
+        }
+      }, 1800);
+    } catch (err) {
+      saveAlbumBtn.disabled = false;
+      saveAlbumBtn.textContent = '保存失败，点击重试';
+      status.textContent = '保存失败，请检查相册权限后重试。';
+    }
+  });
+
+  // Boot: draw initial backdrop, apply capsule safe area, wait for WOFF font cleanly
+  draw(false);
+  applyCapsuleSafeArea();
+
+  function finishBoot() {
+    if (ready) return;
+    ready = true;
+    schedule();
+  }
+  if (document.fonts && typeof document.fonts.load === 'function') {
+    var timer = setTimeout(finishBoot, 2500);
+    document.fonts.load('220px OldLondon').then(function () {
+      clearTimeout(timer);
+      finishBoot();
+    }, function () {
+      clearTimeout(timer);
+      finishBoot();
+    });
+  } else {
+    setTimeout(finishBoot, 300);
+  }
+}());
