@@ -215,7 +215,7 @@ button.mini {
 
 .radios {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   grid-gap: 8px;
   gap: 8px;
 }
@@ -259,8 +259,16 @@ label.radio input {
   background: radial-gradient(circle at 32% 30%, #fffdfa, #c3c0c5 72%, #4d4a52);
 }
 
+.swatch-blue {
+  background: radial-gradient(circle at 32% 30%, #e3faff, #77c6ee 72%, #1a3a73);
+}
+
 .swatch-pink {
   background: radial-gradient(circle at 32% 30%, #fce5ef, #ec98bb 72%, #b85f86);
+}
+
+.swatch-amber {
+  background: radial-gradient(circle at 32% 30%, #fff0c2, #f2a43b 72%, #6b2d09);
 }
 
 .icon {

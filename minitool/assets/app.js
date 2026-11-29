@@ -326,10 +326,20 @@
       fire: [[214,238,255],[255,238,198],[244,220,255]],
       fireAmt: 0.20
     },
+    blue: {
+      stops: [[10,28,68],[26,72,150],[68,144,224],[146,216,252],[232,250,255],[255,255,255]],
+      fire: [[154,248,255],[170,198,255],[224,252,255]],
+      fireAmt: 0.26
+    },
     pink: {
       stops: [[74,34,52],[148,76,108],[216,128,166],[236,152,187],[249,206,224],[255,248,251]],
       fire: [[248,188,214],[255,226,238],[236,196,244]],
       fireAmt: 0.22
+    },
+    amber: {
+      stops: [[48,18,4],[122,52,12],[214,120,30],[252,192,88],[255,244,198],[255,255,255]],
+      fire: [[255,242,154],[255,200,130],[255,250,214]],
+      fireAmt: 0.24
     }
   };
 
@@ -498,12 +508,13 @@
       c.save();
     }
 
-    // 2A. Clean circular dark metallic setting cup rim (iconic film-still stud contour)
+    // 2A. Clean circular setting cup rim (softened at low LOD so small colored stones stay luminous)
+    var small = 1 - lod;
     var Rb = rr * 1.02;
     var Rg = rr * 0.965;
     c.beginPath();
     c.arc(0, 0, Rb, 0, TAU);
-    c.fillStyle = sampleCrystal(pal, 0.07);
+    c.fillStyle = sampleCrystal(pal, 0.07 + 0.14 * small);
     c.globalAlpha = 0.86;
     c.fill();
     c.globalAlpha = 1;
@@ -513,47 +524,47 @@
     c.arc(0, 0, Rg, 0, TAU);
     c.clip();
 
-    // 2C. LOD 0 foundation: smooth, high-contrast film-still luminous dome stud
+    // 2C. LOD 0 foundation: luminous dome stud calibrated so small text matches zoomed-in brightness/hue
     var lx = (-0.26 + tiltX * 0.48) * rr;
     var ly = (-0.28 + tiltY * 0.48) * rr;
     var dome = c.createRadialGradient(lx, ly, rr * 0.05, lx * 0.16, ly * 0.16, rr * 1.04);
-    dome.addColorStop(0.00, sampleCrystal(pal, Math.min(1, 0.90 + bias * 0.42)));
-    dome.addColorStop(0.32, sampleCrystal(pal, Math.min(0.96, Math.max(0.42, 0.68 + bias * 0.42))));
-    dome.addColorStop(0.64, sampleCrystal(pal, Math.min(0.68, Math.max(0.18, 0.36 + bias * 0.32))));
-    dome.addColorStop(0.88, sampleCrystal(pal, Math.min(0.32, Math.max(0.05, 0.11 + bias * 0.14))));
-    dome.addColorStop(1.00, sampleCrystal(pal, 0.04));
+    dome.addColorStop(0.00, sampleCrystal(pal, Math.min(1, 0.90 + 0.08 * small + bias * 0.38)));
+    dome.addColorStop(0.32 + 0.10 * small, sampleCrystal(pal, Math.min(0.98, Math.max(0.42, 0.68 + 0.15 * small + bias * 0.36))));
+    dome.addColorStop(0.64 + 0.08 * small, sampleCrystal(pal, Math.min(0.84, Math.max(0.18, 0.36 + 0.25 * small + bias * 0.28))));
+    dome.addColorStop(0.88 + 0.02 * small, sampleCrystal(pal, Math.min(0.54, Math.max(0.05, 0.11 + 0.21 * small + bias * 0.14))));
+    dome.addColorStop(1.00, sampleCrystal(pal, 0.04 + 0.14 * small));
     c.fillStyle = dome;
     c.fillRect(-rr * 1.1, -rr * 1.1, rr * 2.2, rr * 2.2);
 
     // Opposite-side internal glass refraction bounce (gives real crystal depth vs flat plastic)
     var bx0 = -lx * 0.92, by0 = -ly * 0.92;
     var bounce = c.createRadialGradient(bx0, by0, 0, bx0, by0, rr * 0.62);
-    bounce.addColorStop(0, sampleCrystal(pal, Math.min(0.95, 0.78 + bias * 0.25), vIdx % 3, isRainbow ? 1.0 : 0.42));
-    bounce.addColorStop(0.55, sampleCrystal(pal, Math.min(0.75, 0.50 + bias * 0.20), isRainbow ? ((vIdx + 1) % 3) : -1, 0.65));
+    bounce.addColorStop(0, sampleCrystal(pal, Math.min(0.98, 0.78 + 0.12 * small + bias * 0.25), vIdx % 3, isRainbow ? 1.0 : 0.42));
+    bounce.addColorStop(0.55, sampleCrystal(pal, Math.min(0.84, 0.50 + 0.16 * small + bias * 0.20), isRainbow ? ((vIdx + 1) % 3) : -1, 0.65));
     bounce.addColorStop(1, 'rgba(0,0,0,0)');
     c.save();
-    c.globalAlpha = isRainbow ? 0.42 : 0.30;
+    c.globalAlpha = (isRainbow ? 0.42 : 0.30) + 0.18 * small;
     c.fillStyle = bounce;
     c.beginPath(); c.arc(bx0, by0, rr * 0.62, 0, TAU); c.fill();
     c.restore();
 
-    // Subtle dark room reflection arc on shadow side (adds filmic studio contrast)
+    // Subtle dark room reflection arc on shadow side (kept light at low LOD so colors don't darken)
     var shX = -lx * 0.38 - ly * 0.22, shY = -ly * 0.38 + lx * 0.22;
     var shade = c.createRadialGradient(shX, shY, 0, shX, shY, rr * 0.58);
     shade.addColorStop(0, 'rgba(10,8,6,0.28)');
     shade.addColorStop(0.65, 'rgba(10,8,6,0.08)');
     shade.addColorStop(1, 'rgba(10,8,6,0)');
     c.save();
-    c.globalAlpha = 1 - lod * 0.55;
+    c.globalAlpha = 0.38 + 0.07 * lod;
     c.fillStyle = shade;
     c.beginPath(); c.arc(shX, shY, rr * 0.58, 0, TAU); c.fill();
     c.restore();
 
     // Crisp luminous film-still specular bead highlight
     var hx = lx * 1.06, hy = ly * 1.06;
-    var hRad = rr * (0.35 - lod * 0.08);
+    var hRad = rr * (0.43 - lod * 0.16);
     var spec = c.createRadialGradient(hx, hy, 0, hx, hy, hRad);
-    var peakAlpha = Math.max(0.50, Math.min(0.98, 0.78 + bias * 0.55));
+    var peakAlpha = Math.max(0.55, Math.min(0.99, 0.78 + 0.14 * small + bias * 0.50));
     spec.addColorStop(0, 'rgba(255,254,248,' + peakAlpha.toFixed(2) + ')');
     spec.addColorStop(0.48, 'rgba(255,252,240,' + (peakAlpha * 0.48).toFixed(2) + ')');
     spec.addColorStop(1, 'rgba(255,252,240,0)');
@@ -696,16 +707,16 @@
     }
     c.restore();
 
-    // Composite crystal body at exact 90% opacity so 10% of photo warmth shines through
+    // Composite crystal body (96% at small LOD so dark backdrops don't dull colors, 90% at macro LOD)
     if (buf) {
       g.save();
-      g.globalAlpha = 0.90;
+      g.globalAlpha = 0.90 + 0.06 * small;
       g.drawImage(buf.canvas, -half, -half);
       g.restore();
     }
 
-    // Subtle upper-left specular rim highlight (clean & filmic at all LODs)
-    g.strokeStyle = 'rgba(255,254,248,' + (0.48 + 0.26 * lod).toFixed(2) + ')';
+    // Subtle upper-left specular rim highlight (clean & luminous at all LODs)
+    g.strokeStyle = 'rgba(255,254,248,' + (0.64 + 0.10 * lod).toFixed(2) + ')';
     g.lineWidth = Math.max(0.45, rr * 0.045);
     g.lineCap = 'round';
     g.beginPath();
@@ -1651,8 +1662,12 @@
     targetCtx.save();
     targetCtx.translate(ox, oy);
     targetCtx.scale(scale, scale);
-    if (colorMode === 'pink') {
+    if (colorMode === 'blue') {
+      targetCtx.fillStyle = '#8ad2f6';
+    } else if (colorMode === 'pink') {
       targetCtx.fillStyle = '#ec98bb';
+    } else if (colorMode === 'amber') {
+      targetCtx.fillStyle = '#f4b556';
     } else if (colorMode === 'rainbow') {
       var rg = targetCtx.createLinearGradient(layout.pad, layout.pad, layout.w - layout.pad, layout.h - layout.pad);
       rg.addColorStop(0, '#ff6b9d');
