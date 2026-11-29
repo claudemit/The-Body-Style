@@ -73,70 +73,276 @@
   var saveBtn = $('save');
   var strokeGlyphs = window.TBS_STROKES || {};
 
-  var supported = new Set([26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 338, 339, 352, 353, 376, 402, 710, 732, 8211, 8212, 8216, 8217, 8218, 8220, 8221, 8222, 8224, 8225, 8226, 8230, 8240, 8249, 8250, 8482, 8729, 10013, 57344, 57345, 57346, 57347, 57348, 57349, 57350, 57351, 57352, 57353, 57354, 57355, 57356]);
-  var LATIN_CROSS = '\u271D';
-  var customGlyphs = {};
-  customGlyphs[LATIN_CROSS] = {
-    advance: 120,
-    left: -10,
-    right: 110,
-    ascent: 152,
-    descent: 4,
-    draw: function (g, ox, oy) {
-      g.beginPath();
-      g.moveTo(ox + 47, oy - 152);
-      g.lineTo(ox + 73, oy - 152);
-      g.quadraticCurveTo(ox + 70, oy - 126, ox + 69.5, oy - 111.5);
-      g.quadraticCurveTo(ox + 88, oy - 112, ox + 110, oy - 115);
-      g.lineTo(ox + 110, oy - 89);
-      g.quadraticCurveTo(ox + 88, oy - 92, ox + 69.5, oy - 92.5);
-      g.quadraticCurveTo(ox + 70, oy - 44, ox + 73, oy + 4);
-      g.lineTo(ox + 47, oy + 4);
-      g.quadraticCurveTo(ox + 50, oy - 44, ox + 50.5, oy - 92.5);
-      g.quadraticCurveTo(ox + 32, oy - 92, ox + 10, oy - 89);
-      g.lineTo(ox + 10, oy - 115);
-      g.quadraticCurveTo(ox + 32, oy - 112, ox + 50.5, oy - 111.5);
-      g.quadraticCurveTo(ox + 50, oy - 126, ox + 47, oy - 152);
-      g.closePath();
-      g.fill();
+  var supportedOldLondon = new Set([26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 338, 339, 352, 353, 376, 402, 710, 732, 8211, 8212, 8216, 8217, 8218, 8220, 8221, 8222, 8224, 8225, 8226, 8230, 8240, 8249, 8250, 8482, 8729, 9769, 10010, 10013, 10014, 10021, 57344, 57345, 57346, 57347, 57348, 57349, 57350, 57351, 57352, 57353, 57354, 57355, 57356]);
+  var supportedPirataOne = new Set([0, 13, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 189, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 402, 490, 491, 508, 509, 510, 511, 536, 537, 538, 539, 567, 601, 700, 710, 711, 728, 729, 730, 731, 732, 733, 956, 7748, 7749, 7808, 7809, 7810, 7811, 7812, 7813, 7868, 7869, 7922, 7923, 7928, 7929, 8211, 8212, 8216, 8217, 8218, 8220, 8221, 8222, 8224, 8225, 8226, 8230, 8240, 8249, 8250, 8260, 8364, 8482, 8531, 8532, 8722, 8725, 8729, 9769, 10010, 10013, 10014, 10021, 64256, 64257, 64258, 64259]);
+  var fontConfigs = {
+    OldLondon: {
+      label: 'Old London',
+      family: 'OldLondon',
+      css: '220px OldLondon',
+      leading: 211,
+      track: 14,
+      useStrokeTable: true,
+      supported: supportedOldLondon
     },
-    spines: [
-      Array.from({length: 12}, function (_, i) { return [60, -148 + i * 4, 24]; }).concat([[60, -103, 24]]),
-      [[60, -101, 24]].concat(Array.from({length: 26}, function (_, i) { return [60, -98 + i * 4, 24]; })),
-      Array.from({length: 12}, function (_, i) { return [14 + i * 4, -102, 24]; }).concat([[59, -102, 24]]),
-      [[61, -102, 24]].concat(Array.from({length: 11}, function (_, i) { return [64 + i * 4, -102, 24]; }))
-    ]
+    PirataOne: {
+      label: 'Pirata One',
+      family: 'PirataOne',
+      css: '220px PirataOne',
+      leading: 216,
+      track: 16,
+      useStrokeTable: false,
+      supported: supportedPirataOne
+    }
   };
+  function selectedFont() {
+    var el = document.querySelector('input[name="font"]:checked');
+    return (el && fontConfigs[el.value]) ? el.value : 'OldLondon';
+  }
+  var BOTTONY_TALL = '\u271E';
+  var DAGGER_CROSS = '\u2020';
+  var LATIN_CROSS = '\u271D';
+  var BOTTONY_EQUAL = '\u271A';
+  var BOTTONY_DOTTED = '\u2629';
+  var CLUB_CROSS = '\u2725';
+  function segPoints(x0, y0, x1, y1, step, width) {
+    var dist = Math.hypot(x1 - x0, y1 - y0);
+    var n = Math.max(2, Math.round(dist / step));
+    var pts = [];
+    for (var i = 0; i <= n; i++) {
+      var t = i / n;
+      pts.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, width]);
+    }
+    return pts;
+  }
+  function makeBottonyCross(cfg) {
+    var cx = cfg.cx, cy = cfg.cy, w = cfg.w;
+    var rbSide = cfg.rbSide, rbTip = cfg.rbTip, sOff = cfg.sOff;
+    var cornerDist = cfg.cornerDist || 0, cornerR = cfg.cornerR || 0;
+    var arms = [
+      {ux: 0, uy: -1, len: cfg.up},
+      {ux: 0, uy: 1, len: cfg.down},
+      {ux: -1, uy: 0, len: cfg.leftArm},
+      {ux: 1, uy: 0, len: cfg.rightArm}
+    ];
+    var spines = [
+      segPoints(cx, cy - (cfg.up - rbTip), cx, cy + (cfg.down - rbTip), 3.5, 20),
+      segPoints(cx - (cfg.leftArm - rbTip), cy, cx + (cfg.rightArm - rbTip), cy, 3.5, 20)
+    ];
+    for (var ai = 0; ai < arms.length; ai++) {
+      var arm = arms[ai];
+      var px = -arm.uy, py = arm.ux;
+      var dSide = arm.len - rbTip - sOff * 0.96;
+      var sx = cx + arm.ux * dSide, sy = cy + arm.uy * dSide;
+      spines.push(segPoints(sx, sy, sx + px * sOff, sy + py * sOff, 3.0, 18));
+      spines.push(segPoints(sx, sy, sx - px * sOff, sy - py * sOff, 3.0, 18));
+    }
+    if (cornerDist && cornerR) {
+      var corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+      for (var ci = 0; ci < corners.length; ci++) {
+        var dcx = cx + corners[ci][0] * cornerDist, dcy = cy + corners[ci][1] * cornerDist;
+        spines.push([[dcx, dcy, cornerR * 2]]);
+      }
+    }
+    return {
+      advance: cfg.advance,
+      left: cfg.left,
+      right: cfg.right,
+      ascent: cfg.ascent,
+      descent: cfg.descent,
+      draw: function (g, ox, oy) {
+        var cX = ox + cx, cY = oy + cy;
+        g.beginPath();
+        g.arc(cX, cY, w * 1.12, 0, Math.PI * 2);
+        g.fill();
+        for (var i = 0; i < arms.length; i++) {
+          var a = arms[i];
+          var px = -a.uy, py = a.ux;
+          var dTip = a.len - rbTip;
+          var dSide = dTip - sOff * 0.96;
+          var ex = cX + a.ux * dSide, ey = cY + a.uy * dSide;
+          g.beginPath();
+          g.moveTo(cX + px * w, cY + py * w);
+          g.lineTo(ex + px * w, ey + py * w);
+          g.lineTo(ex - px * w, ey - py * w);
+          g.lineTo(cX - px * w, cY - py * w);
+          g.closePath();
+          g.fill();
+          g.beginPath();
+          g.arc(cX + a.ux * (dSide + sOff * 0.22), cY + a.uy * (dSide + sOff * 0.22), w * 0.95, 0, Math.PI * 2);
+          g.fill();
+          g.beginPath();
+          g.arc(ex + px * sOff, ey + py * sOff, rbSide, 0, Math.PI * 2);
+          g.fill();
+          g.beginPath();
+          g.arc(ex - px * sOff, ey - py * sOff, rbSide, 0, Math.PI * 2);
+          g.fill();
+          g.beginPath();
+          g.arc(cX + a.ux * dTip, cY + a.uy * dTip, rbTip, 0, Math.PI * 2);
+          g.fill();
+        }
+        if (cornerDist && cornerR) {
+          var cs = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+          for (var cj = 0; cj < cs.length; cj++) {
+            g.beginPath();
+            g.arc(cX + cs[cj][0] * cornerDist, cY + cs[cj][1] * cornerDist, cornerR, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+      },
+      spines: spines
+    };
+  }
+  function makeDaggerCross() {
+    var cx = 56, cy = -104;
+    return {
+      advance: 112,
+      left: -6,
+      right: 106,
+      ascent: 154,
+      descent: 4,
+      draw: function (g, ox, oy) {
+        var x = ox + cx, y = oy + cy;
+        g.beginPath();
+        g.moveTo(x, y - 48);
+        g.lineTo(x + 11, y - 28);
+        g.lineTo(x + 9, y - 9);
+        g.lineTo(x + 28, y - 10.5);
+        g.lineTo(x + 46, y);
+        g.lineTo(x + 28, y + 10.5);
+        g.lineTo(x + 9, y + 9);
+        g.lineTo(x + 11, y + 54);
+        g.lineTo(x, y + 106);
+        g.lineTo(x - 11, y + 54);
+        g.lineTo(x - 9, y + 9);
+        g.lineTo(x - 28, y + 10.5);
+        g.lineTo(x - 46, y);
+        g.lineTo(x - 28, y - 10.5);
+        g.lineTo(x - 9, y - 9);
+        g.lineTo(x - 11, y - 28);
+        g.closePath();
+        g.fill();
+      },
+      spines: [
+        segPoints(cx, cy - 38, cx, cy + 92, 3.5, 20),
+        segPoints(cx - 36, cy, cx + 36, cy, 3.5, 18)
+      ]
+    };
+  }
+  function makeLatinCross() {
+    return {
+      advance: 120,
+      left: -10,
+      right: 110,
+      ascent: 152,
+      descent: 4,
+      draw: function (g, ox, oy) {
+        g.beginPath();
+        g.moveTo(ox + 47, oy - 152);
+        g.lineTo(ox + 73, oy - 152);
+        g.quadraticCurveTo(ox + 70, oy - 126, ox + 69.5, oy - 111.5);
+        g.quadraticCurveTo(ox + 88, oy - 112, ox + 110, oy - 115);
+        g.lineTo(ox + 110, oy - 89);
+        g.quadraticCurveTo(ox + 88, oy - 92, ox + 69.5, oy - 92.5);
+        g.quadraticCurveTo(ox + 70, oy - 44, ox + 73, oy + 4);
+        g.lineTo(ox + 47, oy + 4);
+        g.quadraticCurveTo(ox + 50, oy - 44, ox + 50.5, oy - 92.5);
+        g.quadraticCurveTo(ox + 32, oy - 92, ox + 10, oy - 89);
+        g.lineTo(ox + 10, oy - 115);
+        g.quadraticCurveTo(ox + 32, oy - 112, ox + 50.5, oy - 111.5);
+        g.quadraticCurveTo(ox + 50, oy - 126, ox + 47, oy - 152);
+        g.closePath();
+        g.fill();
+      },
+      spines: [
+        segPoints(60, -148, 60, 0, 3.5, 22),
+        segPoints(14, -102, 106, -102, 3.5, 22)
+      ]
+    };
+  }
+  function makeClubCross() {
+    var cx = 74, cy = -74;
+    var dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    return {
+      advance: 148,
+      left: -4,
+      right: 144,
+      ascent: 144,
+      descent: 8,
+      draw: function (g, ox, oy) {
+        var cX = ox + cx, cY = oy + cy;
+        g.beginPath();
+        g.arc(cX, cY, 10.6, 0, Math.PI * 2);
+        g.fill();
+        for (var i = 0; i < dirs.length; i++) {
+          var ux = dirs[i][0], uy = dirs[i][1], px = -uy, py = ux;
+          function pt(d, s) { return [cX + ux * d + px * s, cY + uy * d + py * s]; }
+          var p0 = pt(6, 7.2), p1 = pt(20, 6.0), p2 = pt(34, 16.8), p3 = pt(48, 15.8);
+          var tip = pt(66, 0);
+          var q3 = pt(48, -15.8), q2 = pt(34, -16.8), q1 = pt(20, -6.0), q0 = pt(6, -7.2);
+          g.beginPath();
+          g.moveTo(p0[0], p0[1]);
+          g.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+          g.quadraticCurveTo(cX + ux * 59 + px * 11.5, cY + uy * 59 + py * 11.5, tip[0], tip[1]);
+          g.quadraticCurveTo(cX + ux * 59 - px * 11.5, cY + uy * 59 - py * 11.5, q3[0], q3[1]);
+          g.bezierCurveTo(q2[0], q2[1], q1[0], q1[1], q0[0], q0[1]);
+          g.closePath();
+          g.fill();
+        }
+      },
+      spines: [
+        segPoints(cx, cy - 54, cx, cy + 54, 3.5, 20),
+        segPoints(cx - 54, cy, cx + 54, cy, 3.5, 20)
+      ]
+    };
+  }
+  var customGlyphs = {};
+  customGlyphs[BOTTONY_TALL] = makeBottonyCross({
+    cx: 64, cy: -98, w: 8.2,
+    up: 54, down: 100, leftArm: 54, rightArm: 54,
+    rbSide: 9.8, rbTip: 10.6, sOff: 10.6,
+    advance: 128, left: -8, right: 120, ascent: 154, descent: 4
+  });
+  customGlyphs[DAGGER_CROSS] = makeDaggerCross();
+  customGlyphs[LATIN_CROSS] = makeLatinCross();
+  customGlyphs[BOTTONY_EQUAL] = makeBottonyCross({
+    cx: 74, cy: -74, w: 8.4,
+    up: 68, down: 68, leftArm: 68, rightArm: 68,
+    rbSide: 10.2, rbTip: 11.0, sOff: 11.2,
+    advance: 148, left: -4, right: 144, ascent: 144, descent: 8
+  });
+  customGlyphs[BOTTONY_DOTTED] = makeBottonyCross({
+    cx: 74, cy: -74, w: 8.4,
+    up: 68, down: 68, leftArm: 68, rightArm: 68,
+    rbSide: 10.2, rbTip: 11.0, sOff: 11.2,
+    cornerDist: 50, cornerR: 8.4,
+    advance: 148, left: -4, right: 144, ascent: 144, descent: 8
+  });
+  customGlyphs[CLUB_CROSS] = makeClubCross();
 
   var palettes = {
     clear: {
-      stops: [[24,23,28],[78,75,82],[168,164,158],[226,222,213],[249,247,242],[255,255,255]],
-      fire: [[198,236,255],[255,236,196],[240,214,255]],
-      fireAmt: 0.22
-    },
-    blue: {
-      stops: [[10,28,68],[26,72,150],[68,144,224],[146,216,252],[232,250,255],[255,255,255]],
-      fire: [[154,248,255],[170,198,255],[224,252,255]],
-      fireAmt: 0.26
+      stops: [[24,21,18],[72,66,58],[156,149,136],[228,222,208],[251,247,235],[255,254,248]],
+      fire: [[214,238,255],[255,238,198],[244,220,255]],
+      fireAmt: 0.20
     },
     pink: {
-      stops: [[52,10,34],[126,28,78],[214,78,142],[252,162,206],[255,232,244],[255,255,255]],
-      fire: [[255,200,242],[255,228,192],[232,192,255]],
-      fireAmt: 0.26
-    },
-    amber: {
-      stops: [[48,18,4],[122,52,12],[214,120,30],[252,192,88],[255,244,198],[255,255,255]],
-      fire: [[255,242,154],[255,200,130],[255,250,214]],
-      fireAmt: 0.24
+      stops: [[74,34,52],[148,76,108],[216,128,166],[236,152,187],[249,206,224],[255,248,251]],
+      fire: [[248,188,214],[255,226,238],[236,196,244]],
+      fireAmt: 0.22
     }
   };
 
   var photo = null;
   var layer = null;
   var stoneLayout = null;
+  var solidLayout = null;
   var center = [0.5, 0.46];
+  var fontSize = 39;
+  var SIZE_MIN = 15, SIZE_MAX = 85;
   var turns = 0;
   var drag = null;
+  var pinch = null;
   var queued = 0;
   var ready = false;
   var uploadVersion = 0;
@@ -233,8 +439,14 @@
     return v < 0.5 ? 0.5 * Math.pow(v * 2, 1.38) : 1 - 0.5 * Math.pow((1 - v) * 2, 1.38);
   }
 
-  function drawGem(g, pal, r, opts, buf) {
+  function smoothstep(edge0, edge1, x) {
+    var t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function drawGem(g, pal, r, opts, buf, lod, isRainbow) {
     opts = opts || {};
+    if (lod === undefined) lod = 0;
     var angle = opts.angle || 0;
     var tiltX = opts.tiltX || 0;
     var tiltY = opts.tiltY || 0;
@@ -252,37 +464,31 @@
     var i, j;
 
     g.save();
-    // 1. 3D raised outer cast shadow + tight contact AO (outside 0.95r so 90% crystal shows photo cleanly)
+    // 1. 3D raised outer cast shadow + crisp contact AO (outside 0.94r circle so 90% translucent crystal stays clean)
     g.save();
     g.beginPath();
     g.rect(-half, -half, half * 2, half * 2);
-    for (j = 0; j < 16; j++) {
-      var aOut = angle + j * TAU / 16;
-      var pxOut = Math.cos(aOut) * rr * 0.95;
-      var pyOut = Math.sin(aOut) * rr * 0.95;
-      if (j) g.lineTo(pxOut, pyOut); else g.moveTo(pxOut, pyOut);
-    }
-    g.closePath();
+    g.arc(0, 0, rr * 0.94, 0, TAU, true);
     g.clip('evenodd');
 
-    var cast = g.createRadialGradient(rr * 0.28, rr * 0.34, rr * 0.18, rr * 0.28, rr * 0.34, rr * 1.24);
-    cast.addColorStop(0, 'rgba(6,3,12,0.48)');
-    cast.addColorStop(0.56, 'rgba(6,3,12,0.30)');
-    cast.addColorStop(0.80, 'rgba(6,3,12,0.12)');
-    cast.addColorStop(1, 'rgba(6,3,12,0)');
+    var cast = g.createRadialGradient(rr * 0.24, rr * 0.30, rr * 0.18, rr * 0.24, rr * 0.30, rr * 1.24);
+    cast.addColorStop(0, 'rgba(8,6,4,0.50)');
+    cast.addColorStop(0.56, 'rgba(8,6,4,0.32)');
+    cast.addColorStop(0.82, 'rgba(8,6,4,0.12)');
+    cast.addColorStop(1, 'rgba(8,6,4,0)');
     g.fillStyle = cast;
-    g.beginPath(); g.arc(rr * 0.28, rr * 0.34, rr * 1.24, 0, TAU); g.fill();
+    g.beginPath(); g.arc(rr * 0.24, rr * 0.30, rr * 1.24, 0, TAU); g.fill();
 
-    var ao = g.createRadialGradient(rr * 0.08, rr * 0.10, rr * 0.42, rr * 0.08, rr * 0.10, rr * 1.16);
-    ao.addColorStop(0, 'rgba(4,2,10,0.54)');
-    ao.addColorStop(0.72, 'rgba(4,2,10,0.30)');
-    ao.addColorStop(0.88, 'rgba(4,2,10,0.12)');
-    ao.addColorStop(1, 'rgba(4,2,10,0)');
+    var ao = g.createRadialGradient(rr * 0.06, rr * 0.08, rr * 0.45, rr * 0.06, rr * 0.08, rr * 1.15);
+    ao.addColorStop(0, 'rgba(6,5,4,0.58)');
+    ao.addColorStop(0.74, 'rgba(6,5,4,0.34)');
+    ao.addColorStop(0.90, 'rgba(6,5,4,0.12)');
+    ao.addColorStop(1, 'rgba(6,5,4,0)');
     g.fillStyle = ao;
-    g.beginPath(); g.arc(rr * 0.08, rr * 0.10, rr * 1.16, 0, TAU); g.fill();
+    g.beginPath(); g.arc(rr * 0.06, rr * 0.08, rr * 1.15, 0, TAU); g.fill();
     g.restore();
 
-    // 2. Render 16-gon bezel + 33 cut facets to opaque scratch buffer, then composite at 90% opacity
+    // 2. Render luminous film-still dome base + LOD cut-crystal overlay into scratch buffer, then composite at 90%
     var c = buf ? buf.bg : g;
     if (buf) {
       c.clearRect(0, 0, buf.cell, buf.cell);
@@ -291,149 +497,206 @@
     } else {
       c.save();
     }
-    c.rotate(angle);
-    var ox = tiltX * rr * 0.22, oy = tiltY * rr * 0.22;
-    var Rt = rr * 0.46, Rm = rr * 0.77, Rg = rr * 0.99, Rb = rr * 1.018;
-    var T = [], M = [], G = [];
-    for (i = 0; i < 8; i++) {
-      var a = i * TAU / 8, am = (i + 0.5) * TAU / 8;
-      T.push([ox + Math.cos(a) * Rt, oy + Math.sin(a) * Rt]);
-      M.push([ox * 0.45 + Math.cos(am) * Rm, oy * 0.45 + Math.sin(am) * Rm]);
-    }
-    for (j = 0; j < 16; j++) {
-      var ag = j * TAU / 16;
-      G.push([Math.cos(ag) * Rg, Math.sin(ag) * Rg]);
-    }
 
+    // 2A. Clean circular dark metallic setting cup rim (iconic film-still stud contour)
+    var Rb = rr * 1.02;
+    var Rg = rr * 0.965;
     c.beginPath();
-    for (j = 0; j < 16; j++) {
-      var ab = j * TAU / 16, bx = Math.cos(ab) * Rb, by = Math.sin(ab) * Rb;
-      if (j) c.lineTo(bx, by); else c.moveTo(bx, by);
-    }
-    c.closePath();
-    c.fillStyle = sampleCrystal(pal, 0.14);
-    c.globalAlpha = 0.72;
+    c.arc(0, 0, Rb, 0, TAU);
+    c.fillStyle = sampleCrystal(pal, 0.07);
+    c.globalAlpha = 0.86;
     c.fill();
     c.globalAlpha = 1;
 
+    // 2B. Clip interior to smooth circular dome
     c.beginPath();
-    for (j = 0; j < 16; j++) {
-      if (j) c.lineTo(G[j][0], G[j][1]); else c.moveTo(G[j][0], G[j][1]);
-    }
-    c.closePath();
-    c.fillStyle = sampleCrystal(pal, 0.34);
-    c.fill();
+    c.arc(0, 0, Rg, 0, TAU);
     c.clip();
 
-    function facetVal(phi, slope, localBias) {
-      var lnx = Math.sin(slope) * Math.cos(phi);
-      var lny = Math.sin(slope) * Math.sin(phi);
-      var lnz = Math.cos(slope);
-      var wnx = lnx * cosA - lny * sinA + tiltX * 0.90;
-      var wny = lnx * sinA + lny * cosA + tiltY * 0.90;
-      var wnz = Math.max(0.16, lnz - (wnx * tiltX + wny * tiltY) * 0.35);
-      return evalCrystalEnv(wnx, wny, wnz, bias + (localBias || 0), phase);
-    }
+    // 2C. LOD 0 foundation: smooth, high-contrast film-still luminous dome stud
+    var lx = (-0.26 + tiltX * 0.48) * rr;
+    var ly = (-0.28 + tiltY * 0.48) * rr;
+    var dome = c.createRadialGradient(lx, ly, rr * 0.05, lx * 0.16, ly * 0.16, rr * 1.04);
+    dome.addColorStop(0.00, sampleCrystal(pal, Math.min(1, 0.90 + bias * 0.42)));
+    dome.addColorStop(0.32, sampleCrystal(pal, Math.min(0.96, Math.max(0.42, 0.68 + bias * 0.42))));
+    dome.addColorStop(0.64, sampleCrystal(pal, Math.min(0.68, Math.max(0.18, 0.36 + bias * 0.32))));
+    dome.addColorStop(0.88, sampleCrystal(pal, Math.min(0.32, Math.max(0.05, 0.11 + bias * 0.14))));
+    dome.addColorStop(1.00, sampleCrystal(pal, 0.04));
+    c.fillStyle = dome;
+    c.fillRect(-rr * 1.1, -rr * 1.1, rr * 2.2, rr * 2.2);
 
-    function paintFacet(pts, val, fireSlot) {
-      c.beginPath();
-      c.moveTo(pts[0][0], pts[0][1]);
-      for (var k = 1; k < pts.length; k++) c.lineTo(pts[k][0], pts[k][1]);
-      c.closePath();
-      if (useGrad) {
-        var p0 = pts[0], p1 = pts[pts.length === 4 ? 2 : 1];
-        var grd = c.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
-        grd.addColorStop(0, sampleCrystal(pal, Math.min(1, val + 0.09), fireSlot, 1.0));
-        grd.addColorStop(1, sampleCrystal(pal, Math.max(0, val - 0.09), fireSlot, 0.85));
-        c.fillStyle = grd;
-      } else {
-        c.fillStyle = sampleCrystal(pal, val, fireSlot, 1.0);
-      }
-      c.fill();
-    }
-
-    for (i = 0; i < 8; i++) {
-      var g0 = G[i * 2], g1 = G[i * 2 + 1], g2 = G[(i * 2 + 2) % 16], m = M[i];
-      var vA = facetVal((i + 0.24) * TAU / 8, 0.96, i % 2 ? 0.06 : -0.06);
-      var vB = facetVal((i + 0.76) * TAU / 8, 0.96, i % 2 ? -0.06 : 0.06);
-      paintFacet([m, g0, g1], vA, ((i * 2 + vIdx) % 3 === 0) ? (i + vIdx) : -1);
-      paintFacet([m, g1, g2], vB, ((i * 2 + 1 + vIdx) % 3 === 0) ? (i + 1 + vIdx) : -1);
-    }
-    for (i = 0; i < 8; i++) {
-      var vK = facetVal(i * TAU / 8, 0.65, ((i + vIdx) % 2 === 0 ? 0.10 : -0.10));
-      paintFacet([T[i], M[(i + 7) % 8], G[i * 2], M[i]], vK, ((i + vIdx) % 2 === 0) ? (i + vIdx * 2) : -1);
-    }
-    for (i = 0; i < 8; i++) {
-      var vS = facetVal((i + 0.5) * TAU / 8, 0.42, ((i + vIdx) % 2 === 1 ? 0.12 : -0.08));
-      paintFacet([T[i], M[i], T[(i + 1) % 8]], vS, ((i + vIdx) % 3 === 1) ? (i + 2 + vIdx) : -1);
-    }
-
-    var tableV = evalCrystalEnv(tiltX * 1.15, tiltY * 1.15, 1.0, bias * 0.8 + tableBias, phase + 0.8);
+    // Opposite-side internal glass refraction bounce (gives real crystal depth vs flat plastic)
+    var bx0 = -lx * 0.92, by0 = -ly * 0.92;
+    var bounce = c.createRadialGradient(bx0, by0, 0, bx0, by0, rr * 0.62);
+    bounce.addColorStop(0, sampleCrystal(pal, Math.min(0.95, 0.78 + bias * 0.25), vIdx % 3, isRainbow ? 1.0 : 0.42));
+    bounce.addColorStop(0.55, sampleCrystal(pal, Math.min(0.75, 0.50 + bias * 0.20), isRainbow ? ((vIdx + 1) % 3) : -1, 0.65));
+    bounce.addColorStop(1, 'rgba(0,0,0,0)');
     c.save();
-    c.beginPath();
-    for (i = 0; i < 8; i++) {
-      if (i) c.lineTo(T[i][0], T[i][1]); else c.moveTo(T[i][0], T[i][1]);
-    }
-    c.closePath();
-    if (useGrad) {
-      var tg = c.createLinearGradient(ox - Rt, oy - Rt, ox + Rt, oy + Rt);
-      tg.addColorStop(0, sampleCrystal(pal, Math.min(1, tableV + 0.12), vIdx % 3 === 0 ? vIdx : -1, 0.55));
-      tg.addColorStop(1, sampleCrystal(pal, Math.max(0, tableV - 0.10), -1));
-      c.fillStyle = tg;
-    } else {
-      c.fillStyle = sampleCrystal(pal, tableV, vIdx % 3 === 0 ? vIdx : -1, 0.55);
-    }
-    c.fill();
-
-    if (tableV < 0.90 && rr >= 3.2) {
-      c.clip();
-      var cx = -ox * 0.65, cy = -oy * 0.65;
-      c.globalAlpha = Math.max(0.22, (0.92 - tableV) * 0.72);
-      for (i = 0; i < 8; i++) {
-        var pv = facetVal((i + 0.5) * TAU / 8 + Math.PI, 0.78, i % 2 === 0 ? -0.16 : 0.14);
-        c.beginPath();
-        c.moveTo(cx, cy);
-        c.lineTo(T[i][0], T[i][1]);
-        c.lineTo(T[(i + 1) % 8][0], T[(i + 1) % 8][1]);
-        c.closePath();
-        c.fillStyle = sampleCrystal(pal, pv, i % 2 === 0 ? (i + vIdx) : -1, 0.85);
-        c.fill();
-      }
-      if (tableV > 0.42) {
-        c.globalAlpha = (tableV - 0.38) * 0.58;
-        c.fillStyle = '#fff';
-        c.beginPath();
-        c.moveTo(T[5][0], T[5][1]); c.lineTo(T[6][0], T[6][1]);
-        c.lineTo(T[7][0], T[7][1]); c.lineTo(ox, oy);
-        c.closePath();
-        c.fill();
-      }
-    }
+    c.globalAlpha = isRainbow ? 0.42 : 0.30;
+    c.fillStyle = bounce;
+    c.beginPath(); c.arc(bx0, by0, rr * 0.62, 0, TAU); c.fill();
     c.restore();
 
-    if (rr >= 4.2) {
-      c.lineJoin = 'round';
-      c.strokeStyle = 'rgba(0,0,0,0.13)';
-      c.lineWidth = Math.max(0.42, rr * 0.026);
-      c.beginPath();
+    // Subtle dark room reflection arc on shadow side (adds filmic studio contrast)
+    var shX = -lx * 0.38 - ly * 0.22, shY = -ly * 0.38 + lx * 0.22;
+    var shade = c.createRadialGradient(shX, shY, 0, shX, shY, rr * 0.58);
+    shade.addColorStop(0, 'rgba(10,8,6,0.28)');
+    shade.addColorStop(0.65, 'rgba(10,8,6,0.08)');
+    shade.addColorStop(1, 'rgba(10,8,6,0)');
+    c.save();
+    c.globalAlpha = 1 - lod * 0.55;
+    c.fillStyle = shade;
+    c.beginPath(); c.arc(shX, shY, rr * 0.58, 0, TAU); c.fill();
+    c.restore();
+
+    // Crisp luminous film-still specular bead highlight
+    var hx = lx * 1.06, hy = ly * 1.06;
+    var hRad = rr * (0.35 - lod * 0.08);
+    var spec = c.createRadialGradient(hx, hy, 0, hx, hy, hRad);
+    var peakAlpha = Math.max(0.50, Math.min(0.98, 0.78 + bias * 0.55));
+    spec.addColorStop(0, 'rgba(255,254,248,' + peakAlpha.toFixed(2) + ')');
+    spec.addColorStop(0.48, 'rgba(255,252,240,' + (peakAlpha * 0.48).toFixed(2) + ')');
+    spec.addColorStop(1, 'rgba(255,252,240,0)');
+    c.fillStyle = spec;
+    c.beginPath(); c.arc(hx, hy, hRad, 0, TAU); c.fill();
+
+    // 2D. LOD > 0 macro cut-crystal facets (smoothly blended over the luminous dome when zoomed in)
+    if (lod > 0.03) {
+      c.save();
+      c.rotate(angle);
+      var ox = tiltX * rr * 0.20, oy = tiltY * rr * 0.20;
+      var Rt = rr * 0.46, Rm = rr * 0.77, Rfg = rr * 0.98;
+      var T = [], M = [], G = [];
       for (i = 0; i < 8; i++) {
-        c.moveTo(T[i][0], T[i][1]); c.lineTo(M[i][0], M[i][1]);
-        c.lineTo(T[(i + 1) % 8][0], T[(i + 1) % 8][1]);
-        c.moveTo(M[i][0], M[i][1]); c.lineTo(G[i * 2 + 1][0], G[i * 2 + 1][1]);
+        var a = i * TAU / 8, am = (i + 0.5) * TAU / 8;
+        T.push([ox + Math.cos(a) * Rt, oy + Math.sin(a) * Rt]);
+        M.push([ox * 0.45 + Math.cos(am) * Rm, oy * 0.45 + Math.sin(am) * Rm]);
       }
-      c.stroke();
-      c.strokeStyle = 'rgba(255,255,255,0.68)';
-      c.lineWidth = Math.max(0.52, rr * 0.036);
+      for (j = 0; j < 16; j++) {
+        var ag = j * TAU / 16;
+        G.push([Math.cos(ag) * Rfg, Math.sin(ag) * Rfg]);
+      }
+
+      function facetVal(phi, slope, localBias) {
+        var lnx = Math.sin(slope) * Math.cos(phi);
+        var lny = Math.sin(slope) * Math.sin(phi);
+        var lnz = Math.cos(slope);
+        var wnx = lnx * cosA - lny * sinA + tiltX * 0.90;
+        var wny = lnx * sinA + lny * cosA + tiltY * 0.90;
+        var wnz = Math.max(0.16, lnz - (wnx * tiltX + wny * tiltY) * 0.35);
+        return evalCrystalEnv(wnx, wny, wnz, bias + (localBias || 0), phase);
+      }
+
+      function paintFacet(pts, val, fireSlot) {
+        c.beginPath();
+        c.moveTo(pts[0][0], pts[0][1]);
+        for (var k = 1; k < pts.length; k++) c.lineTo(pts[k][0], pts[k][1]);
+        c.closePath();
+        if (useGrad) {
+          var p0 = pts[0], p1 = pts[pts.length === 4 ? 2 : 1];
+          var grd = c.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
+          grd.addColorStop(0, sampleCrystal(pal, Math.min(1, val + 0.08), fireSlot, 0.95));
+          grd.addColorStop(1, sampleCrystal(pal, Math.max(0, val - 0.08), fireSlot, 0.80));
+          c.fillStyle = grd;
+        } else {
+          c.fillStyle = sampleCrystal(pal, val, fireSlot, 0.95);
+        }
+        c.fill();
+      }
+
+      c.globalAlpha = lod * 0.86;
+      for (i = 0; i < 8; i++) {
+        var g0 = G[i * 2], g1 = G[i * 2 + 1], g2 = G[(i * 2 + 2) % 16], m = M[i];
+        var vA = facetVal((i + 0.24) * TAU / 8, 0.96, i % 2 ? 0.05 : -0.05);
+        var vB = facetVal((i + 0.76) * TAU / 8, 0.96, i % 2 ? -0.05 : 0.05);
+        paintFacet([m, g0, g1], vA, ((i * 2 + vIdx) % 3 === 0) ? (i + vIdx) : -1);
+        paintFacet([m, g1, g2], vB, ((i * 2 + 1 + vIdx) % 3 === 0) ? (i + 1 + vIdx) : -1);
+      }
+      for (i = 0; i < 8; i++) {
+        var vK = facetVal(i * TAU / 8, 0.65, ((i + vIdx) % 2 === 0 ? 0.08 : -0.08));
+        paintFacet([T[i], M[(i + 7) % 8], G[i * 2], M[i]], vK, ((i + vIdx) % 2 === 0) ? (i + vIdx * 2) : -1);
+      }
+      for (i = 0; i < 8; i++) {
+        var vS = facetVal((i + 0.5) * TAU / 8, 0.42, ((i + vIdx) % 2 === 1 ? 0.10 : -0.07));
+        paintFacet([T[i], M[i], T[(i + 1) % 8]], vS, ((i + vIdx) % 3 === 1) ? (i + 2 + vIdx) : -1);
+      }
+
+      // Octagonal table + internal pavilion refraction depth
+      var tableV = evalCrystalEnv(tiltX * 1.15, tiltY * 1.15, 1.0, bias * 0.8 + tableBias, phase + 0.8);
+      c.save();
       c.beginPath();
       for (i = 0; i < 8; i++) {
         if (i) c.lineTo(T[i][0], T[i][1]); else c.moveTo(T[i][0], T[i][1]);
       }
       c.closePath();
-      c.stroke();
+      if (useGrad) {
+        var tg = c.createLinearGradient(ox - Rt, oy - Rt, ox + Rt, oy + Rt);
+        tg.addColorStop(0, sampleCrystal(pal, Math.min(1, tableV + 0.10), vIdx % 3 === 0 ? vIdx : -1, 0.50));
+        tg.addColorStop(1, sampleCrystal(pal, Math.max(0, tableV - 0.08), -1));
+        c.fillStyle = tg;
+      } else {
+        c.fillStyle = sampleCrystal(pal, tableV, vIdx % 3 === 0 ? vIdx : -1, 0.50);
+      }
+      c.fill();
+
+      if (tableV < 0.90 && lod > 0.20) {
+        c.clip();
+        var cx = -ox * 0.65, cy = -oy * 0.65;
+        c.globalAlpha = lod * Math.max(0.18, (0.92 - tableV) * 0.56);
+        for (i = 0; i < 8; i++) {
+          var pv = facetVal((i + 0.5) * TAU / 8 + Math.PI, 0.78, i % 2 === 0 ? -0.14 : 0.12);
+          c.beginPath();
+          c.moveTo(cx, cy);
+          c.lineTo(T[i][0], T[i][1]);
+          c.lineTo(T[(i + 1) % 8][0], T[(i + 1) % 8][1]);
+          c.closePath();
+          c.fillStyle = sampleCrystal(pal, pv, i % 2 === 0 ? (i + vIdx) : -1, 0.80);
+          c.fill();
+        }
+        if (tableV > 0.42) {
+          c.globalAlpha = lod * (tableV - 0.38) * 0.48;
+          c.fillStyle = '#fff';
+          c.beginPath();
+          c.moveTo(T[5][0], T[5][1]); c.lineTo(T[6][0], T[6][1]);
+          c.lineTo(T[7][0], T[7][1]); c.lineTo(ox, oy);
+          c.closePath();
+          c.fill();
+        }
+      }
+      c.restore();
+
+      // Refined facet edge highlights (fade in cleanly only at medium-high LOD)
+      var ridgeAmt = smoothstep(0.45, 1.0, lod);
+      if (ridgeAmt > 0.02) {
+        c.lineJoin = 'round';
+        c.globalAlpha = 1;
+        c.strokeStyle = 'rgba(0,0,0,' + (0.10 * ridgeAmt).toFixed(3) + ')';
+        c.lineWidth = Math.max(0.40, rr * 0.024);
+        c.beginPath();
+        for (i = 0; i < 8; i++) {
+          c.moveTo(T[i][0], T[i][1]); c.lineTo(M[i][0], M[i][1]);
+          c.lineTo(T[(i + 1) % 8][0], T[(i + 1) % 8][1]);
+          c.moveTo(M[i][0], M[i][1]); c.lineTo(G[i * 2 + 1][0], G[i * 2 + 1][1]);
+        }
+        c.stroke();
+      }
+      var tableEdgeAmt = smoothstep(0.22, 1.0, lod);
+      if (tableEdgeAmt > 0.02) {
+        c.globalAlpha = 1;
+        c.strokeStyle = 'rgba(255,254,248,' + (0.66 * tableEdgeAmt).toFixed(3) + ')';
+        c.lineWidth = Math.max(0.48, rr * 0.034);
+        c.beginPath();
+        for (i = 0; i < 8; i++) {
+          if (i) c.lineTo(T[i][0], T[i][1]); else c.moveTo(T[i][0], T[i][1]);
+        }
+        c.closePath();
+        c.stroke();
+      }
+      c.restore();
     }
     c.restore();
 
-    // Composite crystal body at exact 90% opacity
+    // Composite crystal body at exact 90% opacity so 10% of photo warmth shines through
     if (buf) {
       g.save();
       g.globalAlpha = 0.90;
@@ -441,28 +704,31 @@
       g.restore();
     }
 
-    // Surface specular rim tick + delicate diamond needle glint at full brightness
-    g.strokeStyle = 'rgba(255,255,255,0.82)';
-    g.lineWidth = Math.max(0.55, rr * 0.055);
+    // Subtle upper-left specular rim highlight (clean & filmic at all LODs)
+    g.strokeStyle = 'rgba(255,254,248,' + (0.48 + 0.26 * lod).toFixed(2) + ')';
+    g.lineWidth = Math.max(0.45, rr * 0.045);
     g.lineCap = 'round';
     g.beginPath();
-    g.arc(0, 0, rr * 0.94, Math.PI * 1.04, Math.PI * 1.48);
+    g.arc(0, 0, rr * 0.92, Math.PI * 1.06, Math.PI * 1.46);
     g.stroke();
 
-    if (glint) {
-      var gx = -rr * 0.24 + tiltX * rr * 0.32;
-      var gy = -rr * 0.26 + tiltY * rr * 0.32;
-      var core = g.createRadialGradient(gx, gy, 0, gx, gy, rr * 0.56);
-      core.addColorStop(0, 'rgba(255,255,255,0.96)');
-      core.addColorStop(0.45, 'rgba(255,253,246,0.36)');
-      core.addColorStop(1, 'rgba(255,253,246,0)');
-      g.fillStyle = core;
-      g.beginPath(); g.arc(gx, gy, rr * 0.56, 0, TAU); g.fill();
+    // Compact macro diamond glint ONLY when zoomed in (lod > 0.55)
+    if (glint && lod > 0.55) {
+      var gAmt = (lod - 0.55) / 0.45;
+      var gx = -rr * 0.24 + tiltX * rr * 0.30;
+      var gy = -rr * 0.26 + tiltY * rr * 0.30;
       g.save();
+      g.globalAlpha = gAmt * 0.78;
+      var core = g.createRadialGradient(gx, gy, 0, gx, gy, rr * 0.48);
+      core.addColorStop(0, 'rgba(255,255,252,0.95)');
+      core.addColorStop(0.45, 'rgba(255,253,244,0.34)');
+      core.addColorStop(1, 'rgba(255,253,244,0)');
+      g.fillStyle = core;
+      g.beginPath(); g.arc(gx, gy, rr * 0.48, 0, TAU); g.fill();
       g.translate(gx, gy);
       g.rotate(angle * 0.35 + 0.22);
-      g.fillStyle = 'rgba(255,255,255,0.92)';
-      var arm = rr * 1.22, w = Math.max(0.55, rr * 0.095);
+      g.fillStyle = 'rgba(255,255,252,0.88)';
+      var arm = rr * (0.72 + 0.24 * gAmt), w = Math.max(0.50, rr * 0.085);
       g.beginPath();
       g.moveTo(0, -arm); g.lineTo(w, -w); g.lineTo(arm, 0); g.lineTo(w, w);
       g.lineTo(0, arm);  g.lineTo(-w, w); g.lineTo(-arm, 0); g.lineTo(-w, -w);
@@ -482,8 +748,8 @@
     ];
     var tier = tiers[v];
     var tiltDir = (v * 2.399963229728653 + 0.7) % TAU;
-    var tiltMag = 0.10 + ((v * 7 + 3) % 11) / 10 * 0.24;
-    var biasMap = [-0.11, 0.02, 0.11, 0.21, 0.28];
+    var tiltMag = 0.08 + ((v * 7 + 3) % 11) / 10 * 0.20;
+    var biasMap = [-0.14, 0.00, 0.10, 0.20, 0.28];
     var tableMap = [-0.24, -0.02, 0.14, 0.28, 0.38];
     return {
       vIdx: v,
@@ -492,7 +758,7 @@
       tiltY: Math.sin(tiltDir) * tiltMag,
       bias: biasMap[tier],
       tableBias: tableMap[tier] + (((v * 5) % 7) - 3) * 0.05,
-      scale: 0.94 + ((v * 5 + 2) % 9) * 0.014,
+      scale: 0.94 + ((v * 5 + 2) % 9) * 0.013,
       glint: tier === 4
     };
   });
@@ -503,7 +769,7 @@
     return {canvas: c, bg: c.getContext('2d'), cell: cell};
   }
 
-  function gemSheet(pal, radius) {
+  function gemSheet(pal, radius, lod) {
     var sheetDpr = radius < 6 ? 2 : 1;
     var sr = radius * sheetDpr;
     var cell = Math.ceil(sr * 3.5) + 6;
@@ -517,13 +783,13 @@
       var col = v % cols, row = (v / cols) | 0;
       g.save();
       g.translate(cell * (col + 0.5), cell * (row + 0.5));
-      drawGem(g, pal, sr, opts, buf);
+      drawGem(g, pal, sr, opts, buf, lod, false);
       g.restore();
     });
     return {sheet: sheet, cell: cell, drawSize: cell / sheetDpr, cols: cols, rows: rows, variants: gemVariants.length};
   }
 
-  function rainbowSheet(radius) {
+  function rainbowSheet(radius, lod) {
     var sheetDpr = radius < 6 ? 2 : 1;
     var sr = radius * sheetDpr;
     var cell = Math.ceil(sr * 3.5) + 6;
@@ -547,7 +813,7 @@
         });
         g.save();
         g.translate(cell * (k + 0.5), cell * (rIdx + 0.5));
-        drawGem(g, pal, sr, rowOpts, buf);
+        drawGem(g, pal, sr, rowOpts, buf, lod, true);
         g.restore();
       }
     }
@@ -555,24 +821,26 @@
   }
 
   var stoneSheetCache = new Map();
-  function getStoneSheet(colorMode, destR, exact) {
+  function getStoneSheet(colorMode, destR, exact, lod) {
+    if (lod === undefined) lod = 0;
     var clamped = Math.max(1.5, Math.min(42, destR));
     var qR = exact
       ? Math.round(clamped * 4) / 4
       : Math.round(Math.pow(1.13, Math.round(Math.log(clamped) / Math.log(1.13))) * 4) / 4;
-    var key = colorMode + '|' + qR;
+    var qLod = Math.round(Math.max(0, Math.min(1, lod)) * 8) / 8;
+    var key = colorMode + '|' + qR + '|' + qLod;
     var entry = stoneSheetCache.get(key);
     if (entry) return entry;
     entry = colorMode === 'rainbow'
-      ? rainbowSheet(qR)
-      : gemSheet(palettes[colorMode] || palettes.clear, qR);
+      ? rainbowSheet(qR, qLod)
+      : gemSheet(palettes[colorMode] || palettes.clear, qR, qLod);
     entry._r = qR;
-    if (stoneSheetCache.size >= 14) stoneSheetCache.delete(stoneSheetCache.keys().next().value);
+    if (stoneSheetCache.size >= 18) stoneSheetCache.delete(stoneSheetCache.keys().next().value);
     stoneSheetCache.set(key, entry);
     return entry;
   }
 
-  function renderStones(targetCtx, layout, scale, offsetX, offsetY, exact) {
+  function renderStones(targetCtx, layout, scale, offsetX, offsetY, exact, minDim) {
     if (!layout || !layout.stones.length) return;
     var isRainbow = layout.colorMode === 'rainbow';
     var byRadius = new Map();
@@ -588,7 +856,12 @@
     targetCtx.imageSmoothingQuality = 'high';
     byRadius.forEach(function (list) {
       var destR = list[0].r * scale;
-      var pack = getStoneSheet(layout.colorMode, destR, exact);
+      var lod = 0;
+      if (minDim && minDim > 0) {
+        var relR = destR / minDim;
+        lod = Math.min(smoothstep(0.0052, 0.0090, relR), smoothstep(3.0, 5.8, destR));
+      }
+      var pack = getStoneSheet(layout.colorMode, destR, exact, lod);
       var sheet = pack.sheet, cell = pack.cell, drawSize = pack.drawSize;
       var actualSize = drawSize * (destR / pack._r);
       var half = actualSize / 2;
@@ -1114,8 +1387,11 @@
     }
     if (!max) return [];
     var radius = max / 3.8 * scale, diameter = 2 * radius, pitch = diameter * 1.20 * spacing;
+    var seatMin = Math.max(diameter * 0.72, Math.min(diameter, pitch));
+    var ridgeOuterMin = seatMin * 0.905;
     var points = [], bins = new Map();
-    function nearestDist(x, y, maxRange) {
+    function checkClear(x, y, outerMin, ridgeMin) {
+      var maxRange = Math.max(outerMin, ridgeMin);
       var bx = Math.floor(x / pitch), by = Math.floor(y / pitch);
       var span = Math.max(1, Math.ceil(maxRange / pitch));
       var best = Infinity;
@@ -1125,26 +1401,30 @@
           if (!b) continue;
           for (var bi = 0; bi < b.length; bi++) {
             var d = Math.hypot(x - b[bi][0], y - b[bi][1]);
+            var req = b[bi][3] ? outerMin : ridgeMin;
+            if (d < req) return -1;
             if (d < best) best = d;
           }
         }
       }
       return best;
     }
-    function place(x, y, r, minimum, clearance) {
+    function place(x, y, r, minimum, clearance, isOuter, outerMin) {
       if (clearance === undefined) clearance = 0.12;
+      var oMin = outerMin !== undefined ? outerMin : minimum;
       var bx = Math.floor(x / pitch), by = Math.floor(y / pitch);
-      var span = Math.max(1, Math.ceil(Math.max(minimum, 2 * r + clearance) / pitch));
+      var span = Math.max(1, Math.ceil(Math.max(minimum, oMin, clearance > 0 ? 2 * r + clearance : minimum) / pitch));
       for (var j = -span; j <= span; j++) {
         for (var ii = -span; ii <= span; ii++) {
           var b = bins.get((by + j) * w + bx + ii);
           if (!b) continue;
           for (var bi = 0; bi < b.length; bi++) {
-            if (Math.hypot(x - b[bi][0], y - b[bi][1]) < Math.max(minimum, r + b[bi][2] + clearance)) return false;
+            var req = b[bi][3] ? oMin : (clearance > 0 ? Math.max(minimum, r + b[bi][2] + clearance) : minimum);
+            if (Math.hypot(x - b[bi][0], y - b[bi][1]) < req) return false;
           }
         }
       }
-      var key = by * w + bx, pt = [x, y, r];
+      var key = by * w + bx, pt = [x, y, r, isOuter ? 1 : 0];
       if (!bins.has(key)) bins.set(key, []);
       bins.get(key).push(pt);
       points.push(pt);
@@ -1159,8 +1439,8 @@
     }
     var outerLoops = preservedOutlines(alpha, w, h, radius + 0.25, diameter);
     for (var ol = 0; ol < outerLoops.length; ol++) paths.push({kind: 'edge', pts: outerLoops[ol].pts});
-    var outerSeats = settleOuterSeats(outerLoops, pitch, diameter);
-    for (var os = 0; os < outerSeats.length; os++) place(outerSeats[os].p[0], outerSeats[os].p[1], radius, diameter, 0);
+    var outerSeats = settleOuterSeats(outerLoops, pitch, seatMin);
+    for (var os = 0; os < outerSeats.length; os++) place(outerSeats[os].p[0], outerSeats[os].p[1], radius, seatMin, 0, true, seatMin);
 
     var sourceSpines = spines.length ? spines : extractSpines(alpha, field, w, h);
     var routes = orderedSpines(sourceSpines, pitch);
@@ -1199,7 +1479,7 @@
 
     // Direction A: extract feasible arc intervals along each ridge (with subtle normal nudge)
     // and place stones evenly centered inside each feasible interval.
-    var nudgeMags = [0.14, 0.28, 0.40];
+    var nudgeMags = [0.10, 0.20, 0.30, 0.42];
     var ds = Math.max(0.5, Math.min(1.0, radius * 0.25));
     function samplePolyline(pts, arc, s) {
       var lo = 1, hi = arc.length - 1;
@@ -1218,10 +1498,10 @@
         ny: dx / dl
       };
     }
-    function evalRidgeSample(x, y, nx, ny, checkRange) {
-      var d0 = nearestDist(x, y, checkRange);
-      if (inInk(x, y, 0) && d0 >= diameter) {
-        return {x: x, y: y, d: d0, ok: true};
+    function evalRidgeSample(x, y, nx, ny) {
+      if (inInk(x, y, 0)) {
+        var d0 = checkClear(x, y, ridgeOuterMin, seatMin);
+        if (d0 >= 0) return {x: x, y: y, d: d0, ok: true};
       }
       for (var mi = 0; mi < nudgeMags.length; mi++) {
         var off = nudgeMags[mi] * radius;
@@ -1229,12 +1509,12 @@
         for (var sgn = -1; sgn <= 1; sgn += 2) {
           var cx = x + nx * off * sgn, cy = y + ny * off * sgn;
           if (!inInk(cx, cy, radius * 0.80) || !contains(cx, cy)) continue;
-          var dc = nearestDist(cx, cy, checkRange);
-          if (dc >= diameter && (!best || dc > best.d)) best = {x: cx, y: cy, d: dc, ok: true};
+          var dc = checkClear(cx, cy, ridgeOuterMin, seatMin);
+          if (dc >= 0 && (!best || dc > best.d)) best = {x: cx, y: cy, d: dc, ok: true};
         }
         if (best) return best;
       }
-      return {x: x, y: y, d: d0, ok: false};
+      return {x: x, y: y, d: -1, ok: false};
     }
     for (var ci = 0; ci < clipped.length; ci++) {
       var cp = clipped[ci];
@@ -1242,7 +1522,7 @@
       paths.push({kind: 'ridge', pts: rPts});
       if (!rPts.length) continue;
       if (rPts.length === 1) {
-        if (inInk(rPts[0][0], rPts[0][1], 0)) place(rPts[0][0], rPts[0][1], radius, diameter, 0);
+        if (inInk(rPts[0][0], rPts[0][1], 0)) place(rPts[0][0], rPts[0][1], radius, seatMin, 0, false, ridgeOuterMin);
         continue;
       }
       var rArc = [0];
@@ -1257,7 +1537,7 @@
       for (var si2 = 0; si2 < sampleCount; si2++) {
         var sVal = si2 === sampleCount - 1 ? totalArc : si2 * totalArc / (sampleCount - 1);
         var gp = samplePolyline(rPts, rArc, sVal);
-        var ev = evalRidgeSample(gp.x, gp.y, gp.nx, gp.ny, diameter);
+        var ev = evalRidgeSample(gp.x, gp.y, gp.nx, gp.ny);
         samples.push({s: sVal, x: ev.x, y: ev.y, d: ev.d, ok: ev.ok});
       }
 
@@ -1270,24 +1550,28 @@
         var i1 = idx2;
         idx2++;
 
+        // Re-check leading edge against stones just placed on earlier islands of this same ridge
+        while (i0 <= i1 && checkClear(samples[i0].x, samples[i0].y, ridgeOuterMin, seatMin) < 0) i0++;
+        if (i0 > i1) continue;
+
         var sStart = samples[i0].s, sEnd = samples[i1].s, span = sEnd - sStart;
         var blockedStart = i0 > 0, blockedEnd = i1 < samples.length - 1;
         var gapsCount = (blockedStart ? 1 : 0) + (blockedEnd ? 1 : 0);
-        var maxK = Math.floor(span / diameter) + 1;
+        var maxK = Math.floor(span / seatMin) + 1;
         var k;
         if (gapsCount === 2) {
-          k = Math.max(1, Math.round((span + 2 * diameter) / pitch) - 1);
+          k = Math.max(1, Math.round((span + 2 * seatMin) / pitch) - 1);
         } else if (gapsCount === 1) {
-          k = Math.max(1, Math.round((span + diameter) / pitch));
+          k = Math.max(1, Math.round((span + seatMin) / pitch));
         } else {
-          k = span < diameter ? 1 : Math.max(1, Math.round(span / pitch) + 1);
+          k = span < seatMin ? 1 : Math.max(1, Math.round(span / pitch) + 1);
         }
         if (k > maxK) k = maxK;
 
         var targets = [];
         if (k === 1) {
           if (gapsCount === 1) {
-            var idealInset = Math.max(0, pitch - diameter);
+            var idealInset = Math.max(0, pitch - seatMin);
             targets.push(blockedStart
               ? Math.min(sEnd, sStart + idealInset)
               : Math.max(sStart, sEnd - idealInset));
@@ -1295,8 +1579,8 @@
             targets.push((sStart + sEnd) * 0.5);
           }
         } else {
-          var a0 = blockedStart ? (sStart - diameter) : sStart;
-          var a1 = blockedEnd ? (sEnd + diameter) : sEnd;
+          var a0 = blockedStart ? (sStart - seatMin) : sStart;
+          var a1 = blockedEnd ? (sEnd + seatMin) : sEnd;
           var stepS = (a1 - a0) / (k + gapsCount - 1);
           for (var ki = 0; ki < k; ki++) {
             var st = blockedStart ? (a0 + (ki + 1) * stepS) : (a0 + ki * stepS);
@@ -1311,9 +1595,14 @@
             var midS = (loS + hiS) >> 1;
             if (samples[midS].s < ts) loS = midS + 1; else hiS = midS;
           }
-          var pick = samples[loS];
-          if (loS > i0 && Math.abs(samples[loS - 1].s - ts) < Math.abs(pick.s - ts)) pick = samples[loS - 1];
-          place(pick.x, pick.y, radius, diameter, 0);
+          if (loS > i0 && Math.abs(samples[loS - 1].s - ts) < Math.abs(samples[loS].s - ts)) loS--;
+          var placed = place(samples[loS].x, samples[loS].y, radius, seatMin, 0, false, ridgeOuterMin);
+          if (!placed) {
+            for (var offS = 1; offS <= 3 && !placed; offS++) {
+              if (loS + offS <= i1 && place(samples[loS + offS].x, samples[loS + offS].y, radius, seatMin, 0, false, ridgeOuterMin)) placed = true;
+              else if (loS - offS >= i0 && place(samples[loS - offS].x, samples[loS - offS].y, radius, seatMin, 0, false, ridgeOuterMin)) placed = true;
+            }
+          }
         }
       }
     }
@@ -1321,21 +1610,76 @@
   }
 
   var originalGlyph = null, inspectedLayer = null, pathOverlay = null;
-  function newGuide(width, height) {
+  function newGuide(width, height, fontCss) {
     originalGlyph = document.createElement('canvas');
     originalGlyph.width = width;
     originalGlyph.height = height;
     var guide = originalGlyph.getContext('2d', {willReadFrequently: true});
-    guide.font = '220px OldLondon';
+    guide.font = fontCss || '220px OldLondon';
     guide.fillStyle = '#48cdd5';
     return guide;
   }
 
+  function selectedGlyphMode() {
+    var btn = $('glyphMode');
+    return btn && btn.getAttribute('data-mode') === 'original' ? 'original' : 'stones';
+  }
+
+  function activeViewMode() {
+    var chk = $('inspectEnable');
+    if (chk && chk.checked) return $('inspect').value;
+    return selectedGlyphMode();
+  }
+
+  function updateStatusText() {
+    var count = stoneLayout ? stoneLayout.stones.length : 0;
+    if (!count) return;
+    var mode = activeViewMode();
+    var sz = Math.round(fontSize) + '%';
+    if (mode === 'original') {
+      status.textContent = '原字 · 字号 ' + sz + ' · 拖动/缩放';
+    } else if (mode === 'paths') {
+      status.textContent = count.toLocaleString('zh-CN') + ' 颗 · 调试：排列路径';
+    } else if (mode === 'gaps') {
+      status.textContent = count.toLocaleString('zh-CN') + ' 颗 · 调试：漏钻与越界';
+    } else {
+      status.textContent = count.toLocaleString('zh-CN') + ' 颗 · 字号 ' + sz + ' · 拖动/缩放';
+    }
+  }
+
+  function renderSolidGlyph(targetCtx, layout, scale, ox, oy, colorMode) {
+    targetCtx.save();
+    targetCtx.translate(ox, oy);
+    targetCtx.scale(scale, scale);
+    if (colorMode === 'pink') {
+      targetCtx.fillStyle = '#ec98bb';
+    } else if (colorMode === 'rainbow') {
+      var rg = targetCtx.createLinearGradient(layout.pad, layout.pad, layout.w - layout.pad, layout.h - layout.pad);
+      rg.addColorStop(0, '#ff6b9d');
+      rg.addColorStop(0.22, '#ffb35c');
+      rg.addColorStop(0.45, '#f4ec6a');
+      rg.addColorStop(0.68, '#6ce6a6');
+      rg.addColorStop(0.86, '#6cb8ff');
+      rg.addColorStop(1, '#c580ff');
+      targetCtx.fillStyle = rg;
+    } else {
+      targetCtx.fillStyle = '#fbf7eb';
+    }
+    targetCtx.font = layout.fontCss;
+    targetCtx.textAlign = 'left';
+    for (var i = 0; i < layout.items.length; i++) {
+      var it = layout.items[i];
+      var cg = customGlyphs[it.c];
+      if (cg) cg.draw(targetCtx, it.x, it.y);
+      else targetCtx.fillText(it.c, it.x, it.y);
+    }
+    targetCtx.restore();
+  }
+
   function inspectGlyph(pitch) {
-    var mode = $('inspect').value;
+    var mode = activeViewMode();
     inspectedLayer = layer;
-    if (!layer || mode === 'stones') return;
-    if (mode === 'original') { inspectedLayer = originalGlyph; return; }
+    if (!layer || mode === 'stones' || mode === 'original') return;
     var w = originalGlyph.width, h = originalGlyph.height;
     var display = document.createElement('canvas');
     display.width = w; display.height = h;
@@ -1403,10 +1747,10 @@
     };
   }
 
-  // Explicit per-character tracking (14px) for consistent Chrome 61+ width measurement
-  function measureLineChars(g, line) {
-    var TRACK = 14;
-    g.font = '220px OldLondon';
+  // Explicit per-character tracking for consistent Chrome 61+ width measurement
+  function measureLineChars(g, line, fontCfg) {
+    var TRACK = fontCfg.track;
+    g.font = fontCfg.css;
     var chars = Array.from(line);
     var xs = [], bounds = [];
     var minX = Infinity, maxX = -Infinity, curX = 0;
@@ -1437,26 +1781,38 @@
     return {chars: chars, xs: xs, bounds: bounds, left: minX, right: maxX, width: maxX - minX, advance: advance};
   }
 
+  function formatSignedPct(v) {
+    var n = Number(v);
+    return (n > 0 ? '+' : '') + n + '%';
+  }
+  function currentDiamScale() {
+    return 0.70 * (1 + Number($('diam').value) / 100);
+  }
+  function currentPitchSpacing() {
+    return 1.13 * (1 + Number($('pitch').value) / 100);
+  }
+
   function makeLayer() {
     layer = null;
     stoneLayout = null;
-    $('diamValue').value = $('diam').value + '%';
-    $('sizeValue').value = Number($('size').value) + '%';
-    $('pitchValue').value = $('pitch').value + '%';
+    solidLayout = null;
+    $('diamValue').value = formatSignedPct($('diam').value);
+    $('pitchValue').value = formatSignedPct($('pitch').value);
     pathOverlay = null;
+    var fontCfg = fontConfigs[selectedFont()];
     var upper = $('uppercase').checked;
     var fitWidth = $('fitWidth').checked;
     $('words').setAttribute('autocapitalize', upper ? 'characters' : 'off');
     var raw = $('words').value.trim();
     var input = upper ? raw.toUpperCase() : raw;
     if (!ready || !input) {
-      status.textContent = ready ? '输入文字即可添加水钻字。' : '正在载入字体…';
+      status.textContent = ready ? '输入文字即可生成效果。' : '正在载入字体…';
       return;
     }
     var charsAll = Array.from(input);
     for (var ci = 0; ci < charsAll.length; ci++) {
-      if (!/\s/.test(charsAll[ci]) && !supported.has(charsAll[ci].codePointAt(0))) {
-        status.textContent = '有字符超出 Old London 字库，请换成支持的字母、数字或符号。';
+      if (!/\s/.test(charsAll[ci]) && !fontCfg.supported.has(charsAll[ci].codePointAt(0))) {
+        status.textContent = '有字符超出 ' + fontCfg.label + ' 字库，请换成支持的字母、数字或符号。';
         return;
       }
     }
@@ -1465,11 +1821,11 @@
       status.textContent = '最多支持 5 行文字。';
       return;
     }
-    var font = 220, leading = 211, pad = 40;
+    var font = 220, leading = fontCfg.leading, pad = 40;
     var mask = document.createElement('canvas');
     var m = mask.getContext('2d', {willReadFrequently: true});
     var workLines = fitWidth ? lines.map(function (line) { return line.trim(); }) : lines;
-    var infos = workLines.map(function (line) { return measureLineChars(m, line); });
+    var infos = workLines.map(function (line) { return measureLineChars(m, line, fontCfg); });
     if (fitWidth && infos.filter(function (b) { return b.width > 0; }).length > 1) {
       var targetInkW = 0;
       for (var ti = 0; ti < infos.length; ti++) if (infos[ti].width > targetInkW) targetInkW = infos[ti].width;
@@ -1500,7 +1856,7 @@
     mask.height = logicalH;
     mask.logicalWidth = logicalW;
     mask.logicalHeight = logicalH;
-    var guide = newGuide(logicalW, logicalH);
+    var guide = newGuide(logicalW, logicalH, fontCfg.css);
     guide.textAlign = 'left';
     pathOverlay = document.createElement('canvas');
     pathOverlay.width = logicalW;
@@ -1508,10 +1864,11 @@
     var pg = pathOverlay.getContext('2d');
     var colorMode = selectedColor();
     var cache = new Map();
-    var spacing = Number($('pitch').value) / 100;
-    var diamScale = Number($('diam').value) / 100;
+    var spacing = currentPitchSpacing();
+    var diamScale = currentDiamScale();
     var spanX = Math.max(1, logicalW - pad * 2), spanY = Math.max(1, logicalH - pad * 2);
     var allStones = [];
+    var solidItems = [];
 
     for (var row = 0; row < infos.length; row++) {
       var rowInfo = infos[row];
@@ -1526,20 +1883,21 @@
         if (cgGlyph) cgGlyph.draw(guide, left, baseline);
         else guide.fillText(c, left, baseline);
         if (/\s/.test(c)) continue;
+        solidItems.push({c: c, x: left, y: baseline});
         if (!cache.has(c)) {
           var glyph = document.createElement('canvas'), gctx = glyph.getContext('2d');
-          gctx.font = font + 'px OldLondon';
+          gctx.font = fontCfg.css;
           var metrics = cgGlyph
             ? {left: cgGlyph.left, right: cgGlyph.right, ascent: cgGlyph.ascent, descent: cgGlyph.descent}
             : measureGlyphBox(gctx, c, font);
           var gx0 = Math.ceil(metrics.left) + 5, gy0 = Math.ceil(metrics.ascent) + 5;
           glyph.width = Math.max(10, gx0 + Math.ceil(metrics.right) + 5);
           glyph.height = Math.max(10, gy0 + Math.ceil(metrics.descent) + 5);
-          gctx.font = font + 'px OldLondon';
+          gctx.font = fontCfg.css;
           if (cgGlyph) cgGlyph.draw(gctx, gx0, gy0);
           else gctx.fillText(c, gx0, gy0);
           var alpha = gctx.getImageData(0, 0, glyph.width, glyph.height).data;
-          var sgEntry = strokeGlyphs[c];
+          var sgEntry = fontCfg.useStrokeTable ? strokeGlyphs[c] : null;
           var spineList = cgGlyph ? cgGlyph.spines : (sgEntry && sgEntry[1] ? sgEntry[1] : []);
           var spines = spineList.map(function (path) { return {path: path, left: gx0, baseline: gy0}; });
           var paths = [];
@@ -1578,12 +1936,17 @@
       }
     }
     var count = allStones.length;
+    if (solidItems.length) {
+      solidLayout = {w: logicalW, h: logicalH, fontCss: fontCfg.css, pad: pad, items: solidItems};
+    }
     if (count) {
       stoneLayout = {w: logicalW, h: logicalH, stones: allStones, colorMode: colorMode};
       renderStones(m, stoneLayout, 1, 0, 0, false);
       layer = mask;
+      updateStatusText();
+    } else {
+      status.textContent = '当前字符没有可用的笔画。';
     }
-    status.textContent = count ? count.toLocaleString('zh-CN') + ' 颗水钻 · 拖动文字调整位置' : '当前字符没有可用的笔画。';
   }
 
   function geometry(w, h) {
@@ -1594,7 +1957,7 @@
     var swap = turns % 2 === 1;
     var bw = swap ? lh : lw;
     var bh = swap ? lw : lh;
-    var scale = Math.min(w, h) * Number($('size').value) / 22000;
+    var scale = Math.min(w, h) * fontSize / 22000;
     return {x: center[0] * w, y: center[1] * h, w: lw * scale, h: lh * scale, bw: bw * scale, bh: bh * scale, scale: scale};
   }
 
@@ -1857,8 +2220,11 @@
     if (box) {
       ctx.save(); ctx.translate(box.x, box.y);
       if (turns) ctx.rotate(-turns * Math.PI / 2);
-      if ((exporting || $('inspect').value === 'stones') && stoneLayout) {
-        renderStones(ctx, stoneLayout, box.scale, -box.w / 2, -box.h / 2, exporting);
+      var viewMode = exporting ? selectedGlyphMode() : activeViewMode();
+      if (viewMode === 'stones' && stoneLayout) {
+        renderStones(ctx, stoneLayout, box.scale, -box.w / 2, -box.h / 2, exporting, Math.min(canvas.width, canvas.height));
+      } else if (viewMode === 'original' && solidLayout) {
+        renderSolidGlyph(ctx, solidLayout, box.scale, -box.w / 2, -box.h / 2, selectedColor());
       } else {
         ctx.drawImage(exporting ? layer : (inspectedLayer || layer), -box.w / 2, -box.h / 2, box.w, box.h);
       }
@@ -1878,10 +2244,8 @@
     var minDim = Math.min(pw, ph);
     if (!bw || !bh || !minDim) return;
     var targetScale = Math.min(pw * 0.82 / bw, ph * 0.78 / bh);
-    var el = $('size');
-    var fitted = Math.max(Number(el.min), Math.min(Number(el.max), Math.round(targetScale * 22000 / minDim)));
-    el.value = String(fitted);
-    $('sizeValue').value = fitted + '%';
+    fontSize = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round(targetScale * 22000 / minDim)));
+    updateStatusText();
     pendingAutoFit = false;
   }
 
@@ -1890,7 +2254,7 @@
     queued = requestAnimationFrame(function () {
       makeLayer();
       if (pendingAutoFit && layer) fitSizeToPhoto();
-      var pitch = 5 * 1.5 * Number($('pitch').value) / 100;
+      var pitch = 5 * 1.5 * currentPitchSpacing();
       inspectGlyph(pitch);
       draw(false);
     });
@@ -1940,25 +2304,65 @@
   function rememberCaret() { caret = [wordsEl.selectionStart, wordsEl.selectionEnd]; }
   ['input', 'click', 'keyup', 'select', 'blur'].forEach(function (ev) { wordsEl.addEventListener(ev, rememberCaret); });
 
-  $('insertCross').addEventListener('mousedown', function (e) { e.preventDefault(); });
-  $('insertCross').addEventListener('click', function () {
-    var active = document.activeElement === wordsEl;
-    var sel = active ? [wordsEl.selectionStart, wordsEl.selectionEnd] : (caret || [wordsEl.value.length, wordsEl.value.length]);
-    var start = sel[0], end = sel[1];
-    var maxLen = wordsEl.maxLength > 0 ? wordsEl.maxLength : 100;
-    if (wordsEl.value.length - (end - start) + 1 > maxLen) return;
-    wordsEl.value = wordsEl.value.slice(0, start) + LATIN_CROSS + wordsEl.value.slice(end);
-    var pos = start + 1;
-    caret = [pos, pos];
-    if (active) wordsEl.setSelectionRange(pos, pos);
-    schedule();
-  });
+  function bindSymbolInsert(id, sym) {
+    var btn = $(id);
+    if (!btn) return;
+    btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    btn.addEventListener('click', function () {
+      var active = document.activeElement === wordsEl;
+      var sel = active ? [wordsEl.selectionStart, wordsEl.selectionEnd] : (caret || [wordsEl.value.length, wordsEl.value.length]);
+      var start = sel[0], end = sel[1];
+      var maxLen = wordsEl.maxLength > 0 ? wordsEl.maxLength : 100;
+      if (wordsEl.value.length - (end - start) + sym.length > maxLen) return;
+      wordsEl.value = wordsEl.value.slice(0, start) + sym + wordsEl.value.slice(end);
+      var pos = start + sym.length;
+      caret = [pos, pos];
+      if (active) wordsEl.setSelectionRange(pos, pos);
+      schedule();
+    });
+  }
+  bindSymbolInsert('insertCrossTall', BOTTONY_TALL);
+  bindSymbolInsert('insertCrossDagger', DAGGER_CROSS);
+  bindSymbolInsert('insertCrossLatin', LATIN_CROSS);
+  bindSymbolInsert('insertCrossEqual', BOTTONY_EQUAL);
+  bindSymbolInsert('insertCrossDotted', BOTTONY_DOTTED);
+  bindSymbolInsert('insertCrossClub', CLUB_CROSS);
 
-  ['words', 'inspect', 'diam', 'pitch'].forEach(function (id) { $(id).addEventListener('input', schedule); });
-  $('size').addEventListener('input', function () { $('sizeValue').value = $('size').value + '%'; draw(false); });
+  ['words', 'diam', 'pitch'].forEach(function (id) { $(id).addEventListener('input', schedule); });
+  function refreshViewMode() {
+    if (!layer) return;
+    var pitch = 5 * 1.5 * currentPitchSpacing();
+    inspectGlyph(pitch);
+    updateStatusText();
+    draw(false);
+  }
+  $('glyphMode').addEventListener('click', function () {
+    var btn = $('glyphMode');
+    var next = btn.getAttribute('data-mode') === 'original' ? 'stones' : 'original';
+    btn.setAttribute('data-mode', next);
+    btn.setAttribute('aria-pressed', next === 'original' ? 'true' : 'false');
+    btn.textContent = next === 'original' ? '原字' : '水钻';
+    refreshViewMode();
+  });
+  $('inspectEnable').addEventListener('change', function () {
+    $('inspect').disabled = !$('inspectEnable').checked;
+    refreshViewMode();
+  });
+  $('inspect').addEventListener('change', function () {
+    if ($('inspectEnable').checked) refreshViewMode();
+  });
+  function setFontSize(next) {
+    var clamped = Math.max(SIZE_MIN, Math.min(SIZE_MAX, next));
+    if (Math.abs(clamped - fontSize) < 0.01) return;
+    fontSize = clamped;
+    updateStatusText();
+    draw(false);
+  }
   ['uppercase', 'fitWidth'].forEach(function (id) { $(id).addEventListener('change', schedule); });
   var colorRadios = document.querySelectorAll('input[name="color"]');
   for (var cr = 0; cr < colorRadios.length; cr++) colorRadios[cr].addEventListener('change', schedule);
+  var fontRadios = document.querySelectorAll('input[name="font"]');
+  for (var fnr = 0; fnr < fontRadios.length; fnr++) fontRadios[fnr].addEventListener('change', schedule);
 
   $('center').addEventListener('click', function () { center = [0.5, 0.5]; draw(false); });
   $('rotate').addEventListener('click', function () { turns = (turns + 1) % 4; draw(false); });
@@ -1969,7 +2373,7 @@
   }
   function startDrag(id, clientX, clientY) {
     var box = geometry();
-    if (!box || drag) return false;
+    if (!box || drag || pinch) return false;
     var pt = pointerCoords(clientX, clientY);
     var dx = pt[0] - box.x, dy = pt[1] - box.y;
     if (Math.abs(dx) > box.bw / 2 || Math.abs(dy) > box.bh / 2) return false;
@@ -1985,29 +2389,96 @@
     ];
     draw(false);
   }
-  function endDrag() { drag = null; }
+
+  canvas.addEventListener('wheel', function (e) {
+    if (!layer) return;
+    e.preventDefault();
+    var dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 16;
+    else if (e.deltaMode === 2) dy *= 120;
+    dy = Math.max(-180, Math.min(180, dy));
+    var rate = e.ctrlKey ? 0.0045 : 0.0012;
+    setFontSize(fontSize * Math.exp(-dy * rate));
+  }, {passive: false});
 
   if (window.PointerEvent) {
+    var activePointers = {};
+    function pointerIds() { return Object.keys(activePointers); }
+    function beginPointerPinch() {
+      var ids = pointerIds();
+      if (ids.length < 2) return;
+      var p1 = activePointers[ids[0]], p2 = activePointers[ids[1]];
+      var d0 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      if (d0 < 8) return;
+      drag = null;
+      pinch = {id1: ids[0], id2: ids[1], d0: d0, size0: fontSize};
+    }
+    function releasePointer(e) {
+      var pid = String(e.pointerId);
+      delete activePointers[pid];
+      if (drag && String(drag.id) === pid) drag = null;
+      if (pinch && (pinch.id1 === pid || pinch.id2 === pid)) pinch = null;
+    }
     canvas.addEventListener('pointerdown', function (e) {
-      if (startDrag(e.pointerId, e.clientX, e.clientY) && canvas.setPointerCapture) {
-        canvas.setPointerCapture(e.pointerId);
+      var pid = String(e.pointerId);
+      activePointers[pid] = {x: e.clientX, y: e.clientY};
+      var ids = pointerIds();
+      if (ids.length === 2) {
+        if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+        beginPointerPinch();
+      } else if (ids.length === 1) {
+        var grabbed = startDrag(e.pointerId, e.clientX, e.clientY);
+        if ((grabbed || e.pointerType === 'touch') && canvas.setPointerCapture) {
+          canvas.setPointerCapture(e.pointerId);
+        }
       }
     });
-    canvas.addEventListener('pointermove', function (e) { moveDrag(e.pointerId, e.clientX, e.clientY); });
-    canvas.addEventListener('pointerup', endDrag);
-    canvas.addEventListener('pointercancel', endDrag);
-    canvas.addEventListener('lostpointercapture', endDrag);
+    canvas.addEventListener('pointermove', function (e) {
+      var pid = String(e.pointerId);
+      if (activePointers[pid]) activePointers[pid] = {x: e.clientX, y: e.clientY};
+      if (pinch) {
+        var p1 = activePointers[pinch.id1], p2 = activePointers[pinch.id2];
+        if (p1 && p2) {
+          var d = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          if (d >= 4) setFontSize(pinch.size0 * (d / pinch.d0));
+        }
+        return;
+      }
+      moveDrag(e.pointerId, e.clientX, e.clientY);
+    });
+    canvas.addEventListener('pointerup', releasePointer);
+    canvas.addEventListener('pointercancel', releasePointer);
+    canvas.addEventListener('lostpointercapture', releasePointer);
   } else {
     canvas.addEventListener('touchstart', function (e) {
-      var t = e.changedTouches[0];
-      if (t && startDrag(t.identifier, t.clientX, t.clientY)) e.preventDefault();
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        var t1 = e.touches[0], t2 = e.touches[1];
+        var d0 = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        drag = null;
+        if (d0 >= 8) pinch = {d0: d0, size0: fontSize};
+      } else if (e.touches.length === 1 && !pinch) {
+        var t = e.changedTouches[0];
+        if (t && startDrag(t.identifier, t.clientX, t.clientY)) e.preventDefault();
+      }
     }, {passive: false});
     canvas.addEventListener('touchmove', function (e) {
+      if (pinch && e.touches.length >= 2) {
+        e.preventDefault();
+        var t1 = e.touches[0], t2 = e.touches[1];
+        var d = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        if (d >= 4) setFontSize(pinch.size0 * (d / pinch.d0));
+        return;
+      }
       var t = e.changedTouches[0];
       if (t && drag && drag.id === t.identifier) { e.preventDefault(); moveDrag(t.identifier, t.clientX, t.clientY); }
     }, {passive: false});
-    canvas.addEventListener('touchend', endDrag);
-    canvas.addEventListener('touchcancel', endDrag);
+    function endTouch(e) {
+      if (e.touches.length < 2) pinch = null;
+      if (e.touches.length === 0) drag = null;
+    }
+    canvas.addEventListener('touchend', endTouch);
+    canvas.addEventListener('touchcancel', endTouch);
   }
 
   // Export modal + Xiaohongshu MiniTool saveImageToPhotosAlbum / writeTempFile integration
@@ -2055,7 +2526,9 @@
         og.save();
         og.translate(box.x, box.y);
         if (turns) og.rotate(-turns * Math.PI / 2);
-        if (stoneLayout) renderStones(og, stoneLayout, box.scale, -box.w / 2, -box.h / 2, true);
+        var exportMode = selectedGlyphMode();
+        if (exportMode === 'original' && solidLayout) renderSolidGlyph(og, solidLayout, box.scale, -box.w / 2, -box.h / 2, selectedColor());
+        else if (stoneLayout) renderStones(og, stoneLayout, box.scale, -box.w / 2, -box.h / 2, true, Math.min(out.width, out.height));
         else og.drawImage(layer, -box.w / 2, -box.h / 2, box.w, box.h);
         og.restore();
       }
@@ -2131,7 +2604,10 @@
   }
   if (document.fonts && typeof document.fonts.load === 'function') {
     var timer = setTimeout(finishBoot, 2500);
-    document.fonts.load('220px OldLondon').then(function () {
+    Promise.all([
+      document.fonts.load('220px OldLondon'),
+      document.fonts.load('220px PirataOne')
+    ]).then(function () {
       clearTimeout(timer);
       finishBoot();
     }, function () {

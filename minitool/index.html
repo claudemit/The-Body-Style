@@ -14,12 +14,12 @@
     </header>
     <div class="editor">
       <section class="stage">
-        <canvas id="preview" aria-label="合成预览，可拖动水钻文字"></canvas>
+        <canvas id="preview" aria-label="合成预览，可拖动文字与缩放字号"></canvas>
       </section>
       <aside>
         <div class="pair">
           <label class="upload primary" id="uploadBtn">上传图片<input type="file" id="photo" accept="image/*" aria-label="上传图片"></label>
-          <button type="button" id="save" disabled>导出 PNG</button>
+          <button type="button" id="save" disabled>导出图片</button>
         </div>
 
         <fieldset class="field film-group">
@@ -38,13 +38,27 @@
         </div>
 
         <div class="field">
-          <label for="words">水钻文字</label>
-          <div class="words-row">
-            <textarea id="words" rows="2" maxlength="100" spellcheck="false" autocapitalize="characters">THE
+          <label for="words">文字</label>
+          <textarea id="words" rows="2" maxlength="100" spellcheck="false" autocapitalize="characters">THE
 BODY</textarea>
-            <button type="button" class="cross-btn" id="insertCross" title="插入拉丁十字 (U+271D)">
-              <span class="cross-sym" aria-hidden="true">✝</span>
-              <span>拉丁十字</span>
+          <div class="cross-bar">
+            <button type="button" class="cross-btn" id="insertCrossTall" title="Cross Bottony (✞)" aria-label="Cross Bottony">
+              <svg class="cross-ico" viewBox="0 0 24 28" width="16" height="19" aria-hidden="true"><rect x="10.4" y="4.5" width="3.2" height="19" fill="currentColor"/><rect x="4.5" y="8.4" width="15" height="3.2" fill="currentColor"/><circle cx="12" cy="2.3" r="1.9" fill="currentColor"/><circle cx="9.9" cy="4.3" r="1.9" fill="currentColor"/><circle cx="14.1" cy="4.3" r="1.9" fill="currentColor"/><circle cx="2.3" cy="10" r="1.9" fill="currentColor"/><circle cx="4.3" cy="7.9" r="1.9" fill="currentColor"/><circle cx="4.3" cy="12.1" r="1.9" fill="currentColor"/><circle cx="21.7" cy="10" r="1.9" fill="currentColor"/><circle cx="19.7" cy="7.9" r="1.9" fill="currentColor"/><circle cx="19.7" cy="12.1" r="1.9" fill="currentColor"/><circle cx="12" cy="25.7" r="1.9" fill="currentColor"/><circle cx="9.9" cy="23.7" r="1.9" fill="currentColor"/><circle cx="14.1" cy="23.7" r="1.9" fill="currentColor"/></svg>
+            </button>
+            <button type="button" class="cross-btn" id="insertCrossDagger" title="Dagger Cross (†)" aria-label="Dagger Cross">
+              <svg class="cross-ico" viewBox="0 0 24 28" width="16" height="19" aria-hidden="true"><path d="M12 1.6L13.8 5.2L13.5 8.4L17.4 8.2L20.4 9.8L17.4 11.4L13.5 11.2L13.8 18.2L12 26.4L10.2 18.2L10.5 11.2L6.6 11.4L3.6 9.8L6.6 8.2L10.5 8.4L10.2 5.2Z" fill="currentColor"/></svg>
+            </button>
+            <button type="button" class="cross-btn" id="insertCrossLatin" title="Latin Cross (✝)" aria-label="Latin Cross">
+              <svg class="cross-ico" viewBox="0 0 24 28" width="16" height="19" aria-hidden="true"><path d="M9.6 2H14.4Q13.8 6.4 13.7 8.4Q17.2 8.3 20.6 7.8V12.2Q17.2 11.7 13.7 11.6Q13.8 19 14.4 26H9.6Q10.2 19 10.3 11.6Q6.8 11.7 3.4 12.2V7.8Q6.8 8.3 10.3 8.4Q10.2 6.4 9.6 2Z" fill="currentColor"/></svg>
+            </button>
+            <button type="button" class="cross-btn" id="insertCrossEqual" title="Equal-arm Cross Bottony (✚)" aria-label="Equal-arm Cross Bottony">
+              <svg class="cross-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="10.4" y="4.5" width="3.2" height="15" fill="currentColor"/><rect x="4.5" y="10.4" width="15" height="3.2" fill="currentColor"/><circle cx="12" cy="2.3" r="1.9" fill="currentColor"/><circle cx="9.9" cy="4.3" r="1.9" fill="currentColor"/><circle cx="14.1" cy="4.3" r="1.9" fill="currentColor"/><circle cx="2.3" cy="12" r="1.9" fill="currentColor"/><circle cx="4.3" cy="9.9" r="1.9" fill="currentColor"/><circle cx="4.3" cy="14.1" r="1.9" fill="currentColor"/><circle cx="21.7" cy="12" r="1.9" fill="currentColor"/><circle cx="19.7" cy="9.9" r="1.9" fill="currentColor"/><circle cx="19.7" cy="14.1" r="1.9" fill="currentColor"/><circle cx="12" cy="21.7" r="1.9" fill="currentColor"/><circle cx="9.9" cy="19.7" r="1.9" fill="currentColor"/><circle cx="14.1" cy="19.7" r="1.9" fill="currentColor"/></svg>
+            </button>
+            <button type="button" class="cross-btn" id="insertCrossDotted" title="Cross Bottony with Corner Dots (☩)" aria-label="Cross Bottony with Corner Dots">
+              <svg class="cross-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="10.4" y="4.5" width="3.2" height="15" fill="currentColor"/><rect x="4.5" y="10.4" width="15" height="3.2" fill="currentColor"/><circle cx="12" cy="2.3" r="1.8" fill="currentColor"/><circle cx="10.0" cy="4.3" r="1.8" fill="currentColor"/><circle cx="14.0" cy="4.3" r="1.8" fill="currentColor"/><circle cx="2.3" cy="12" r="1.8" fill="currentColor"/><circle cx="4.3" cy="10.0" r="1.8" fill="currentColor"/><circle cx="4.3" cy="14.0" r="1.8" fill="currentColor"/><circle cx="21.7" cy="12" r="1.8" fill="currentColor"/><circle cx="19.7" cy="10.0" r="1.8" fill="currentColor"/><circle cx="19.7" cy="14.0" r="1.8" fill="currentColor"/><circle cx="12" cy="21.7" r="1.8" fill="currentColor"/><circle cx="10.0" cy="19.7" r="1.8" fill="currentColor"/><circle cx="14.0" cy="19.7" r="1.8" fill="currentColor"/><circle cx="4.0" cy="4.0" r="1.6" fill="currentColor"/><circle cx="20.0" cy="4.0" r="1.6" fill="currentColor"/><circle cx="4.0" cy="20.0" r="1.6" fill="currentColor"/><circle cx="20.0" cy="20.0" r="1.6" fill="currentColor"/></svg>
+            </button>
+            <button type="button" class="cross-btn" id="insertCrossClub" title="Four Club-Spoked Cross (✥)" aria-label="Four Club-Spoked Cross">
+              <svg class="cross-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 1.4C14.8 3.2 15.6 5.6 13.9 7.8C13.3 8.6 13.0 9.6 13.1 10.9C14.4 11.0 15.4 10.7 16.2 10.1C18.4 8.4 20.8 9.2 22.6 12C20.8 14.8 18.4 15.6 16.2 13.9C15.4 13.3 14.4 13.0 13.1 13.1C13.0 14.4 13.3 15.4 13.9 16.2C15.6 18.4 14.8 20.8 12 22.6C9.2 20.8 8.4 18.4 10.1 16.2C10.7 15.4 11.0 14.4 10.9 13.1C9.6 13.0 8.6 13.3 7.8 13.9C5.6 15.6 3.2 14.8 1.4 12C3.2 9.2 5.6 8.4 7.8 10.1C8.6 10.7 9.6 11.0 10.9 10.9C11.0 9.6 10.7 8.6 10.1 7.8C8.4 5.6 9.2 3.2 12 1.4Z" fill="currentColor"/></svg>
             </button>
           </div>
           <div class="checks">
@@ -55,41 +69,50 @@ BODY</textarea>
           </div>
         </div>
 
+        <div class="font-row">
+          <fieldset class="field font-group">
+            <legend>字体</legend>
+            <div class="presets">
+              <label class="preset"><input type="radio" name="font" value="OldLondon" checked><span class="pill font-pill-ol">Old London</span></label>
+              <label class="preset"><input type="radio" name="font" value="PirataOne"><span class="pill font-pill-po">Pirata One</span></label>
+            </div>
+          </fieldset>
+          <div class="field glyph-group">
+            <span class="field-label">字形</span>
+            <button type="button" class="pill glyph-toggle" id="glyphMode" data-mode="stones" aria-pressed="false" title="单击切换水钻 / 原字">水钻</button>
+          </div>
+        </div>
+
         <fieldset class="field color-group">
-          <legend>水钻颜色</legend>
+          <legend>颜色</legend>
           <div class="radios">
             <label class="radio" title="水晶"><input type="radio" name="color" value="clear" aria-label="水晶" checked><span class="chip"><span class="swatch swatch-clear"></span></span></label>
-            <label class="radio" title="冰蓝"><input type="radio" name="color" value="blue" aria-label="冰蓝"><span class="chip"><span class="swatch swatch-blue"></span></span></label>
             <label class="radio" title="粉红"><input type="radio" name="color" value="pink" aria-label="粉红"><span class="chip"><span class="swatch swatch-pink"></span></span></label>
-            <label class="radio" title="琥珀"><input type="radio" name="color" value="amber" aria-label="琥珀"><span class="chip"><span class="swatch swatch-amber"></span></span></label>
             <label class="radio" title="彩虹"><input type="radio" name="color" value="rainbow" aria-label="彩虹"><span class="chip"><span class="icon" aria-hidden="true">🌈</span></span></label>
           </div>
         </fieldset>
 
-        <label><span>字号 <output id="sizeValue">39%</output></span><input id="size" type="range" min="15" max="85" step="1" value="39"></label>
-        <label><span>钻石大小 <output id="diamValue">70%</output></span><input id="diam" type="range" min="45" max="105" step="1" value="70"></label>
-        <label><span>钻距微调 <output id="pitchValue">113%</output></span><input id="pitch" type="range" min="84" max="140" step="1" value="113"></label>
+        <div class="pair">
+          <label><span>钻石大小 <output id="diamValue">0%</output></span><input id="diam" type="range" min="-30" max="30" step="1" value="0"></label>
+          <label><span>钻距微调 <output id="pitchValue">0%</output></span><input id="pitch" type="range" min="-20" max="30" step="1" value="0"></label>
+        </div>
 
-        <label>字形检查
-          <select id="inspect">
-            <option value="stones" selected>只看水钻</option>
-            <option value="paths">排列路径</option>
+        <div class="field inspect-group">
+          <label class="check inspect-check"><input id="inspectEnable" type="checkbox"><span>字形检查</span></label>
+          <select id="inspect" aria-label="字形检查模式" disabled>
+            <option value="paths" selected>排列路径</option>
             <option value="gaps">漏钻与越界</option>
-            <option value="original">显示原字</option>
           </select>
-        </label>
+        </div>
 
-        <small id="status" role="status">正在准备水钻画布…</small>
+        <small id="status" role="status">正在准备画布…</small>
       </aside>
     </div>
-    <footer>
-      <small>字体 Old London · Dieter Steffmann。图片仅在当前设备本地处理。</small>
-    </footer>
   </main>
 
   <div id="exportSheet" class="modal-mask" role="dialog" aria-modal="true" aria-label="导出预览" hidden>
     <div class="modal-card">
-      <img id="exportImage" alt="导出的水钻图片">
+      <img id="exportImage" alt="导出的图片">
       <div class="pair">
         <button type="button" id="closeExport">返回编辑</button>
         <button type="button" id="saveAlbum" class="primary">保存到相册</button>

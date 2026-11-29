@@ -4,6 +4,12 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: PirataOne;
+  src: url(./pirata-one.woff) format("woff");
+  font-display: swap;
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -135,30 +141,26 @@ input[type="range"] {
   accent-color: #98265d;
 }
 
-.words-row {
+.cross-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-gap: 8px;
-  gap: 8px;
-  align-items: stretch;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-gap: 5px;
+  gap: 5px;
 }
 
 .cross-btn {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 6px 10px;
+  min-height: 38px;
+  padding: 5px;
   border-radius: 10px;
-  font-size: 12px;
-  line-height: 1.2;
-  white-space: nowrap;
+  color: #3a2733;
 }
 
-.cross-sym {
-  font-size: 18px;
-  line-height: 1;
-  margin-bottom: 2px;
+.cross-ico {
+  display: block;
+  flex: none;
 }
 
 /* Flex margin baseline for Chrome 61, enhanced when flex gap is supported */
@@ -213,7 +215,7 @@ button.mini {
 
 .radios {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-gap: 8px;
   gap: 8px;
 }
@@ -257,16 +259,8 @@ label.radio input {
   background: radial-gradient(circle at 32% 30%, #fffdfa, #c3c0c5 72%, #4d4a52);
 }
 
-.swatch-blue {
-  background: radial-gradient(circle at 32% 30%, #e3faff, #77c6ee 72%, #1a3a73);
-}
-
 .swatch-pink {
-  background: radial-gradient(circle at 32% 30%, #ffe4ef, #f37aad 72%, #7e1d4d);
-}
-
-.swatch-amber {
-  background: radial-gradient(circle at 32% 30%, #fff0c2, #f2a43b 72%, #6b2d09);
+  background: radial-gradient(circle at 32% 30%, #fce5ef, #ec98bb 72%, #b85f86);
 }
 
 .icon {
@@ -326,6 +320,75 @@ label.preset input {
   color: #291e28;
   white-space: nowrap;
   transition: border-color 0.15s, background 0.15s;
+}
+
+.font-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 62px;
+  grid-gap: 6px;
+  gap: 6px;
+  align-items: end;
+}
+
+.field-label {
+  display: block;
+  font: inherit;
+}
+
+.font-pill-ol {
+  font-family: OldLondon, Georgia, serif;
+  font-size: 15px;
+  padding: 4px 4px;
+}
+
+.font-pill-po {
+  font-family: PirataOne, Georgia, serif;
+  font-size: 15px;
+  padding: 4px 4px;
+}
+
+.glyph-toggle {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 1.5px solid #842657;
+  border-radius: 10px;
+  background: #f8edf3;
+  color: #842657;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.glyph-toggle[data-mode="original"] {
+  border-color: #842657;
+  background: #842657;
+  color: #ffffff;
+}
+
+.inspect-group {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  grid-gap: 10px;
+  gap: 10px;
+}
+
+.inspect-group select {
+  min-width: 0;
+  padding: 7px 9px;
+}
+
+label.check.inspect-check {
+  min-height: 24px;
+  gap: 6px;
+  font-size: 14px;
+  color: inherit;
+}
+
+select:disabled {
+  opacity: 0.55;
+  cursor: default;
+  background: #f7f3f6;
 }
 
 label.preset input:checked + .pill {
@@ -409,6 +472,11 @@ output {
   grid-template-columns: 1fr 1fr;
   grid-gap: 8px;
   gap: 8px;
+}
+
+.pair > label > span {
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 footer {
