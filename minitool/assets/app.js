@@ -322,9 +322,10 @@
 
   var palettes = {
     clear: {
-      stops: [[24,21,18],[72,66,58],[156,149,136],[228,222,208],[251,247,235],[255,254,248]],
-      fire: [[214,238,255],[255,238,198],[244,220,255]],
-      fireAmt: 0.20
+      stops: [[18,20,24],[64,68,76],[156,164,176],[226,232,240],[250,252,255],[255,255,255]],
+      fire: [[216,238,255],[255,244,218],[244,228,255]],
+      fireAmt: 0.14,
+      isClear: true
     },
     blue: {
       stops: [[10,28,68],[26,72,150],[68,144,224],[146,216,252],[232,250,255],[255,255,255]],
@@ -433,6 +434,31 @@
     return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (bl | 0) + ')';
   }
 
+  function sampleCrystalAlpha(pal, v, alpha, fireSlot, fireBoost) {
+    if (fireSlot === undefined) fireSlot = -1;
+    if (fireBoost === undefined) fireBoost = 1;
+    var s = pal.stops;
+    v = Math.max(0, Math.min(1, v));
+    var a, b, t;
+    if (v < 0.17)      { a = s[0]; b = s[1]; t = v / 0.17; }
+    else if (v < 0.44) { a = s[1]; b = s[2]; t = (v - 0.17) / 0.27; }
+    else if (v < 0.72) { a = s[2]; b = s[3]; t = (v - 0.44) / 0.28; }
+    else if (v < 0.89) { a = s[3]; b = s[4]; t = (v - 0.72) / 0.17; }
+    else               { a = s[4]; b = s[5]; t = (v - 0.89) / 0.11; }
+    var r = a[0] + (b[0] - a[0]) * t;
+    var g = a[1] + (b[1] - a[1]) * t;
+    var bl = a[2] + (b[2] - a[2]) * t;
+    if (fireSlot >= 0 && v > 0.26 && v < 0.88) {
+      var f = pal.fire[fireSlot % pal.fire.length];
+      var amt = pal.fireAmt * fireBoost * Math.sin(((v - 0.26) / 0.62) * Math.PI);
+      r += (f[0] - r) * amt;
+      g += (f[1] - g) * amt;
+      bl += (f[2] - bl) * amt;
+    }
+    var al = Math.max(0, Math.min(1, alpha));
+    return 'rgba(' + (r | 0) + ',' + (g | 0) + ',' + (bl | 0) + ',' + al.toFixed(3) + ')';
+  }
+
   function evalCrystalEnv(nx, ny, nz, bias, bandPhase) {
     var inv = 1 / (Math.hypot(nx, ny, nz) || 1);
     nx *= inv; ny *= inv; nz *= inv;
@@ -454,16 +480,28 @@
     return t * t * (3 - 2 * t);
   }
 
-  function drawGem(g, pal, r, opts, buf, lod, isRainbow) {
+  function drawGem(g, pal, r, opts, buf, lod, isRainbow, volAmt) {
     opts = opts || {};
     if (lod === undefined) lod = 0;
+    if (volAmt === undefined) volAmt = 1;
+    var isClear = !!(pal && pal.isClear) && !isRainbow;
     var angle = opts.angle || 0;
     var tiltX = opts.tiltX || 0;
     var tiltY = opts.tiltY || 0;
+    var lightAng = opts.lightAng === undefined ? 3.88 : opts.lightAng;
+    var lightEcc = opts.lightEcc === undefined ? 0.34 : opts.lightEcc;
+    var shAng = opts.shAng === undefined ? 0.74 : opts.shAng;
+    var shDepth = opts.shDepth === undefined ? 0.48 : opts.shDepth;
+    var extAng = opts.extAng === undefined ? 0.74 : opts.extAng;
+    var extDist = opts.extDist === undefined ? 0.11 : opts.extDist;
+    var secAng = opts.secAng || 0;
+    var secAmt = opts.secAmt || 0;
     var bias = opts.bias || 0;
-    var tableBias = opts.tableBias || 0;
     var scale = opts.scale === undefined ? 1 : opts.scale;
     var glint = !!opts.glint;
+    var hasRim = !!opts.hasRim;
+    var shConc = opts.shConc === undefined ? 0.60 : opts.shConc;
+    var shSpan = opts.shSpan === undefined ? 1.75 : opts.shSpan;
     var vIdx = opts.vIdx || 0;
 
     var rr = r * scale;
@@ -474,31 +512,33 @@
     var i, j;
 
     g.save();
-    // 1. 3D raised outer cast shadow + crisp contact AO (outside 0.94r circle so 90% translucent crystal stays clean)
+    // 1. Clean tight contact shadow (coherent direction, weakened automatically on small stones)
     g.save();
     g.beginPath();
     g.rect(-half, -half, half * 2, half * 2);
-    g.arc(0, 0, rr * 0.94, 0, TAU, true);
+    g.arc(0, 0, rr * 0.97, 0, TAU, true);
     g.clip('evenodd');
 
-    var cast = g.createRadialGradient(rr * 0.24, rr * 0.30, rr * 0.18, rr * 0.24, rr * 0.30, rr * 1.24);
-    cast.addColorStop(0, 'rgba(8,6,4,0.50)');
-    cast.addColorStop(0.56, 'rgba(8,6,4,0.32)');
-    cast.addColorStop(0.82, 'rgba(8,6,4,0.12)');
-    cast.addColorStop(1, 'rgba(8,6,4,0)');
+    var sxOff = Math.cos(extAng) * rr * extDist;
+    var syOff = Math.sin(extAng) * rr * extDist;
+    var castA = 0.08 + 0.18 * volAmt;
+    var cast = g.createRadialGradient(sxOff, syOff, rr * 0.34, sxOff, syOff, rr * 1.12);
+    cast.addColorStop(0, 'rgba(8,10,14,' + castA.toFixed(3) + ')');
+    cast.addColorStop(0.62, 'rgba(8,10,14,' + (castA * 0.44).toFixed(3) + ')');
+    cast.addColorStop(1, 'rgba(8,10,14,0)');
     g.fillStyle = cast;
-    g.beginPath(); g.arc(rr * 0.24, rr * 0.30, rr * 1.24, 0, TAU); g.fill();
+    g.beginPath(); g.arc(sxOff, syOff, rr * 1.12, 0, TAU); g.fill();
 
-    var ao = g.createRadialGradient(rr * 0.06, rr * 0.08, rr * 0.45, rr * 0.06, rr * 0.08, rr * 1.15);
-    ao.addColorStop(0, 'rgba(6,5,4,0.58)');
-    ao.addColorStop(0.74, 'rgba(6,5,4,0.34)');
-    ao.addColorStop(0.90, 'rgba(6,5,4,0.12)');
-    ao.addColorStop(1, 'rgba(6,5,4,0)');
+    var aoA = 0.10 + 0.16 * volAmt;
+    var ao = g.createRadialGradient(0, 0, rr * 0.72, 0, 0, rr * 1.05);
+    ao.addColorStop(0, 'rgba(8,10,14,' + aoA.toFixed(3) + ')');
+    ao.addColorStop(0.75, 'rgba(8,10,14,' + (aoA * 0.40).toFixed(3) + ')');
+    ao.addColorStop(1, 'rgba(8,10,14,0)');
     g.fillStyle = ao;
-    g.beginPath(); g.arc(rr * 0.06, rr * 0.08, rr * 1.15, 0, TAU); g.fill();
+    g.beginPath(); g.arc(0, 0, rr * 1.05, 0, TAU); g.fill();
     g.restore();
 
-    // 2. Render luminous film-still dome base + LOD cut-crystal overlay into scratch buffer, then composite at 90%
+    // 2. Render brilliant 3D crystal dome + progressive macro facet refraction
     var c = buf ? buf.bg : g;
     if (buf) {
       c.clearRect(0, 0, buf.cell, buf.cell);
@@ -508,248 +548,283 @@
       c.save();
     }
 
-    // 2A. Clean circular setting cup rim (softened at low LOD so small colored stones stay luminous)
-    var small = 1 - lod;
-    var Rb = rr * 1.02;
-    var Rg = rr * 0.965;
-    c.beginPath();
-    c.arc(0, 0, Rb, 0, TAU);
-    c.fillStyle = sampleCrystal(pal, 0.07 + 0.14 * small);
-    c.globalAlpha = 0.86;
-    c.fill();
-    c.globalAlpha = 1;
+    var Rg = rr * 1.00;
+    var lx = Math.cos(lightAng) * lightEcc * rr;
+    var ly = Math.sin(lightAng) * lightEcc * rr;
+    var shX = Math.cos(shAng) * 0.44 * rr;
+    var shY = Math.sin(shAng) * 0.44 * rr;
 
-    // 2B. Clip interior to smooth circular dome
     c.beginPath();
     c.arc(0, 0, Rg, 0, TAU);
     c.clip();
 
-    // 2C. LOD 0 foundation: luminous dome stud calibrated so small text matches zoomed-in brightness/hue
-    var lx = (-0.26 + tiltX * 0.48) * rr;
-    var ly = (-0.28 + tiltY * 0.48) * rr;
-    var dome = c.createRadialGradient(lx, ly, rr * 0.05, lx * 0.16, ly * 0.16, rr * 1.04);
-    dome.addColorStop(0.00, sampleCrystal(pal, Math.min(1, 0.90 + 0.08 * small + bias * 0.38)));
-    dome.addColorStop(0.32 + 0.10 * small, sampleCrystal(pal, Math.min(0.98, Math.max(0.42, 0.68 + 0.15 * small + bias * 0.36))));
-    dome.addColorStop(0.64 + 0.08 * small, sampleCrystal(pal, Math.min(0.84, Math.max(0.18, 0.36 + 0.25 * small + bias * 0.28))));
-    dome.addColorStop(0.88 + 0.02 * small, sampleCrystal(pal, Math.min(0.54, Math.max(0.05, 0.11 + 0.21 * small + bias * 0.14))));
-    dome.addColorStop(1.00, sampleCrystal(pal, 0.04 + 0.14 * small));
+    // Always render the single white-crystal optical base, then apply PS Multiply tint on RGB only
+    var basePal = palettes.clear;
+    var tintStop = isClear ? null : pal.stops[2];
+
+    // 2A. Crystal dome (single white-crystal algorithm)
+    var dome = c.createRadialGradient(lx, ly, rr * 0.04, -lx * 0.30, -ly * 0.30, rr * 1.06);
+    var midA = 0.78 + 0.14 * (1 - volAmt);
+    var shWinA = 0.34 + 0.18 * (1 - volAmt);
+    dome.addColorStop(0.00, 'rgba(255,255,255,1)');
+    dome.addColorStop(0.38, sampleCrystalAlpha(basePal, Math.min(0.98, 0.88 + bias * 0.16), midA));
+    dome.addColorStop(0.72, sampleCrystalAlpha(basePal, Math.min(0.72, 0.46 + bias * 0.16), shWinA));
+    dome.addColorStop(1.00, sampleCrystalAlpha(basePal, 0.14, 0.32 + 0.18 * volAmt));
     c.fillStyle = dome;
-    c.fillRect(-rr * 1.1, -rr * 1.1, rr * 2.2, rr * 2.2);
+    c.fillRect(-rr * 1.05, -rr * 1.05, rr * 2.1, rr * 2.1);
 
-    // Opposite-side internal glass refraction bounce (gives real crystal depth vs flat plastic)
-    var bx0 = -lx * 0.92, by0 = -ly * 0.92;
-    var bounce = c.createRadialGradient(bx0, by0, 0, bx0, by0, rr * 0.62);
-    bounce.addColorStop(0, sampleCrystal(pal, Math.min(0.98, 0.78 + 0.12 * small + bias * 0.25), vIdx % 3, isRainbow ? 1.0 : 0.42));
-    bounce.addColorStop(0.55, sampleCrystal(pal, Math.min(0.84, 0.50 + 0.16 * small + bias * 0.20), isRainbow ? ((vIdx + 1) % 3) : -1, 0.65));
+    // 2B. Opposite-rim internal caustic bounce
+    var bx0 = -lx * 1.04, by0 = -ly * 1.04;
+    var bounce = c.createRadialGradient(bx0, by0, 0, bx0, by0, rr * 0.56);
+    bounce.addColorStop(0, sampleCrystalAlpha(basePal, Math.min(1, 0.90 + bias * 0.18), 0.42, vIdx % 3, 0.28));
+    bounce.addColorStop(0.52, sampleCrystalAlpha(basePal, Math.min(0.86, 0.64 + bias * 0.16), 0.18, -1, 0.42));
     bounce.addColorStop(1, 'rgba(0,0,0,0)');
-    c.save();
-    c.globalAlpha = (isRainbow ? 0.42 : 0.30) + 0.18 * small;
     c.fillStyle = bounce;
-    c.beginPath(); c.arc(bx0, by0, rr * 0.62, 0, TAU); c.fill();
-    c.restore();
+    c.beginPath(); c.arc(bx0, by0, rr * 0.56, 0, TAU); c.fill();
 
-    // Subtle dark room reflection arc on shadow side (kept light at low LOD so colors don't darken)
-    var shX = -lx * 0.38 - ly * 0.22, shY = -ly * 0.38 + lx * 0.22;
-    var shade = c.createRadialGradient(shX, shY, 0, shX, shY, rr * 0.58);
-    shade.addColorStop(0, 'rgba(10,8,6,0.28)');
-    shade.addColorStop(0.65, 'rgba(10,8,6,0.08)');
-    shade.addColorStop(1, 'rgba(10,8,6,0)');
-    c.save();
-    c.globalAlpha = 0.38 + 0.07 * lod;
-    c.fillStyle = shade;
-    c.beginPath(); c.arc(shX, shY, rr * 0.58, 0, TAU); c.fill();
-    c.restore();
+    // 2C. Progressive cut-crystal facet refraction as stone enlarges past 100% scale (lod > 0.08)
+    if (lod > 0.08) {
+      var facetAmt = smoothstep(0.08, 1.0, lod) * volAmt;
+      if (facetAmt > 0.02) {
+        c.save();
+        c.rotate(angle);
+        var ox = tiltX * rr * 0.20, oy = tiltY * rr * 0.20;
+        var Rt = rr * 0.46, Rm = rr * 0.78, Rfg = rr * 1.00;
+        var T = [], M = [], G = [];
+        for (i = 0; i < 8; i++) {
+          var a = i * TAU / 8, am = (i + 0.5) * TAU / 8;
+          T.push([ox + Math.cos(a) * Rt, oy + Math.sin(a) * Rt]);
+          M.push([ox * 0.45 + Math.cos(am) * Rm, oy * 0.45 + Math.sin(am) * Rm]);
+        }
+        for (j = 0; j < 16; j++) {
+          var ag = j * TAU / 16;
+          G.push([Math.cos(ag) * Rfg, Math.sin(ag) * Rfg]);
+        }
 
-    // Crisp luminous film-still specular bead highlight
-    var hx = lx * 1.06, hy = ly * 1.06;
-    var hRad = rr * (0.43 - lod * 0.16);
-    var spec = c.createRadialGradient(hx, hy, 0, hx, hy, hRad);
-    var peakAlpha = Math.max(0.55, Math.min(0.99, 0.78 + 0.14 * small + bias * 0.50));
-    spec.addColorStop(0, 'rgba(255,254,248,' + peakAlpha.toFixed(2) + ')');
-    spec.addColorStop(0.48, 'rgba(255,252,240,' + (peakAlpha * 0.48).toFixed(2) + ')');
-    spec.addColorStop(1, 'rgba(255,252,240,0)');
-    c.fillStyle = spec;
-    c.beginPath(); c.arc(hx, hy, hRad, 0, TAU); c.fill();
+        function facetVal(phi, slope, localBias) {
+          var lnx = Math.sin(slope) * Math.cos(phi);
+          var lny = Math.sin(slope) * Math.sin(phi);
+          var lnz = Math.cos(slope);
+          var wnx = lnx * cosA - lny * sinA + tiltX * 0.90;
+          var wny = lnx * sinA + lny * cosA + tiltY * 0.90;
+          var wnz = Math.max(0.16, lnz - (wnx * tiltX + wny * tiltY) * 0.35);
+          return evalCrystalEnv(wnx, wny, wnz, bias + (localBias || 0), phase);
+        }
 
-    // 2D. LOD > 0 macro cut-crystal facets (smoothly blended over the luminous dome when zoomed in)
-    if (lod > 0.03) {
-      c.save();
-      c.rotate(angle);
-      var ox = tiltX * rr * 0.20, oy = tiltY * rr * 0.20;
-      var Rt = rr * 0.46, Rm = rr * 0.77, Rfg = rr * 0.98;
-      var T = [], M = [], G = [];
-      for (i = 0; i < 8; i++) {
-        var a = i * TAU / 8, am = (i + 0.5) * TAU / 8;
-        T.push([ox + Math.cos(a) * Rt, oy + Math.sin(a) * Rt]);
-        M.push([ox * 0.45 + Math.cos(am) * Rm, oy * 0.45 + Math.sin(am) * Rm]);
-      }
-      for (j = 0; j < 16; j++) {
-        var ag = j * TAU / 16;
-        G.push([Math.cos(ag) * Rfg, Math.sin(ag) * Rfg]);
-      }
+        function paintFacet(pts, val, fireSlot) {
+          c.beginPath();
+          c.moveTo(pts[0][0], pts[0][1]);
+          for (var k = 1; k < pts.length; k++) c.lineTo(pts[k][0], pts[k][1]);
+          c.closePath();
+          var fa = 0.44 + val * 0.54;
+          if (useGrad) {
+            var p0 = pts[0], p1 = pts[pts.length === 4 ? 2 : 1];
+            var grd = c.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
+            grd.addColorStop(0, sampleCrystalAlpha(basePal, Math.min(1, val + 0.08), fa, fireSlot, 0.85));
+            grd.addColorStop(1, sampleCrystalAlpha(basePal, Math.max(0, val - 0.08), fa * 0.92, fireSlot, 0.72));
+            c.fillStyle = grd;
+          } else {
+            c.fillStyle = sampleCrystalAlpha(basePal, val, fa, fireSlot, 0.85);
+          }
+          c.fill();
+        }
 
-      function facetVal(phi, slope, localBias) {
-        var lnx = Math.sin(slope) * Math.cos(phi);
-        var lny = Math.sin(slope) * Math.sin(phi);
-        var lnz = Math.cos(slope);
-        var wnx = lnx * cosA - lny * sinA + tiltX * 0.90;
-        var wny = lnx * sinA + lny * cosA + tiltY * 0.90;
-        var wnz = Math.max(0.16, lnz - (wnx * tiltX + wny * tiltY) * 0.35);
-        return evalCrystalEnv(wnx, wny, wnz, bias + (localBias || 0), phase);
-      }
-
-      function paintFacet(pts, val, fireSlot) {
+        c.globalAlpha = facetAmt * 0.76;
+        for (i = 0; i < 8; i++) {
+          var g0 = G[i * 2], g1 = G[i * 2 + 1], g2 = G[(i * 2 + 2) % 16], m = M[i];
+          var vA = facetVal((i + 0.24) * TAU / 8, 0.96, (i % 2 ? 0.05 : -0.05));
+          var vB = facetVal((i + 0.76) * TAU / 8, 0.96, (i % 2 ? -0.05 : 0.05));
+          paintFacet([m, g0, g1], vA, ((i * 2 + vIdx) % 3 === 0) ? (i + vIdx) : -1);
+          paintFacet([m, g1, g2], vB, ((i * 2 + 1 + vIdx) % 3 === 0) ? (i + 1 + vIdx) : -1);
+        }
+        for (i = 0; i < 8; i++) {
+          var vK = facetVal(i * TAU / 8, 0.65, ((i + vIdx) % 2 === 0 ? 0.08 : -0.08));
+          paintFacet([T[i], M[(i + 7) % 8], G[i * 2], M[i]], vK, ((i + vIdx) % 2 === 0) ? (i + vIdx * 2) : -1);
+        }
+        for (i = 0; i < 8; i++) {
+          var vS = facetVal((i + 0.5) * TAU / 8, 0.42, ((i + vIdx) % 2 === 1 ? 0.10 : -0.07));
+          paintFacet([T[i], M[i], T[(i + 1) % 8]], vS, ((i + vIdx) % 3 === 1) ? (i + 2 + vIdx) : -1);
+        }
+        var tableV = evalCrystalEnv(tiltX * 1.15, tiltY * 1.15, 1.0, bias * 0.8 + (opts.tableBias || 0), phase + 0.8);
+        c.save();
         c.beginPath();
-        c.moveTo(pts[0][0], pts[0][1]);
-        for (var k = 1; k < pts.length; k++) c.lineTo(pts[k][0], pts[k][1]);
+        for (i = 0; i < 8; i++) i ? c.lineTo(T[i][0], T[i][1]) : c.moveTo(T[i][0], T[i][1]);
         c.closePath();
+        var tAlpha = 0.48 + tableV * 0.50;
         if (useGrad) {
-          var p0 = pts[0], p1 = pts[pts.length === 4 ? 2 : 1];
-          var grd = c.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
-          grd.addColorStop(0, sampleCrystal(pal, Math.min(1, val + 0.08), fireSlot, 0.95));
-          grd.addColorStop(1, sampleCrystal(pal, Math.max(0, val - 0.08), fireSlot, 0.80));
-          c.fillStyle = grd;
+          var tg = c.createLinearGradient(ox - Rt, oy - Rt, ox + Rt, oy + Rt);
+          tg.addColorStop(0, sampleCrystalAlpha(basePal, Math.min(1, tableV + 0.10), tAlpha, vIdx % 3 === 0 ? vIdx : -1, 0.45));
+          tg.addColorStop(1, sampleCrystalAlpha(basePal, Math.max(0, tableV - 0.08), tAlpha * 0.90, -1));
+          c.fillStyle = tg;
         } else {
-          c.fillStyle = sampleCrystal(pal, val, fireSlot, 0.95);
+          c.fillStyle = sampleCrystalAlpha(basePal, tableV, tAlpha, vIdx % 3 === 0 ? vIdx : -1, 0.45);
         }
         c.fill();
-      }
+        if (tableV < 0.92 && facetAmt > 0.20) {
+          c.clip();
+          var cx = -ox * 0.65, cy = -oy * 0.65;
+          c.globalAlpha = facetAmt * Math.max(0.18, (0.94 - tableV) * 0.56);
+          for (i = 0; i < 8; i++) {
+            var pv = facetVal((i + 0.5) * TAU / 8 + Math.PI, 0.78, (i % 2 === 0 ? -0.14 : 0.12));
+            c.beginPath();
+            c.moveTo(cx, cy); c.lineTo(T[i][0], T[i][1]); c.lineTo(T[(i + 1) % 8][0], T[(i + 1) % 8][1]);
+            c.closePath();
+            c.fillStyle = sampleCrystalAlpha(basePal, pv, 0.46 + pv * 0.50, (i % 2 === 0) ? (i + vIdx) : -1, 0.72);
+            c.fill();
+          }
+        }
+        c.restore();
 
-      c.globalAlpha = lod * 0.86;
-      for (i = 0; i < 8; i++) {
-        var g0 = G[i * 2], g1 = G[i * 2 + 1], g2 = G[(i * 2 + 2) % 16], m = M[i];
-        var vA = facetVal((i + 0.24) * TAU / 8, 0.96, i % 2 ? 0.05 : -0.05);
-        var vB = facetVal((i + 0.76) * TAU / 8, 0.96, i % 2 ? -0.05 : 0.05);
-        paintFacet([m, g0, g1], vA, ((i * 2 + vIdx) % 3 === 0) ? (i + vIdx) : -1);
-        paintFacet([m, g1, g2], vB, ((i * 2 + 1 + vIdx) % 3 === 0) ? (i + 1 + vIdx) : -1);
-      }
-      for (i = 0; i < 8; i++) {
-        var vK = facetVal(i * TAU / 8, 0.65, ((i + vIdx) % 2 === 0 ? 0.08 : -0.08));
-        paintFacet([T[i], M[(i + 7) % 8], G[i * 2], M[i]], vK, ((i + vIdx) % 2 === 0) ? (i + vIdx * 2) : -1);
-      }
-      for (i = 0; i < 8; i++) {
-        var vS = facetVal((i + 0.5) * TAU / 8, 0.42, ((i + vIdx) % 2 === 1 ? 0.10 : -0.07));
-        paintFacet([T[i], M[i], T[(i + 1) % 8]], vS, ((i + vIdx) % 3 === 1) ? (i + 2 + vIdx) : -1);
-      }
-
-      // Octagonal table + internal pavilion refraction depth
-      var tableV = evalCrystalEnv(tiltX * 1.15, tiltY * 1.15, 1.0, bias * 0.8 + tableBias, phase + 0.8);
-      c.save();
-      c.beginPath();
-      for (i = 0; i < 8; i++) {
-        if (i) c.lineTo(T[i][0], T[i][1]); else c.moveTo(T[i][0], T[i][1]);
-      }
-      c.closePath();
-      if (useGrad) {
-        var tg = c.createLinearGradient(ox - Rt, oy - Rt, ox + Rt, oy + Rt);
-        tg.addColorStop(0, sampleCrystal(pal, Math.min(1, tableV + 0.10), vIdx % 3 === 0 ? vIdx : -1, 0.50));
-        tg.addColorStop(1, sampleCrystal(pal, Math.max(0, tableV - 0.08), -1));
-        c.fillStyle = tg;
-      } else {
-        c.fillStyle = sampleCrystal(pal, tableV, vIdx % 3 === 0 ? vIdx : -1, 0.50);
-      }
-      c.fill();
-
-      if (tableV < 0.90 && lod > 0.20) {
-        c.clip();
-        var cx = -ox * 0.65, cy = -oy * 0.65;
-        c.globalAlpha = lod * Math.max(0.18, (0.92 - tableV) * 0.56);
-        for (i = 0; i < 8; i++) {
-          var pv = facetVal((i + 0.5) * TAU / 8 + Math.PI, 0.78, i % 2 === 0 ? -0.14 : 0.12);
+        var ridgeAmt = smoothstep(0.45, 1.0, facetAmt);
+        if (ridgeAmt > 0.02) {
+          c.lineJoin = 'round';
+          c.globalAlpha = 1;
+          c.strokeStyle = 'rgba(0,0,0,' + (0.08 * ridgeAmt).toFixed(3) + ')';
+          c.lineWidth = Math.max(0.36, rr * 0.022);
           c.beginPath();
-          c.moveTo(cx, cy);
-          c.lineTo(T[i][0], T[i][1]);
-          c.lineTo(T[(i + 1) % 8][0], T[(i + 1) % 8][1]);
-          c.closePath();
-          c.fillStyle = sampleCrystal(pal, pv, i % 2 === 0 ? (i + vIdx) : -1, 0.80);
-          c.fill();
-        }
-        if (tableV > 0.42) {
-          c.globalAlpha = lod * (tableV - 0.38) * 0.48;
-          c.fillStyle = '#fff';
+          for (i = 0; i < 8; i++) {
+            c.moveTo(T[i][0], T[i][1]); c.lineTo(M[i][0], M[i][1]);
+            c.lineTo(T[(i + 1) % 8][0], T[(i + 1) % 8][1]);
+          }
+          c.stroke();
+          c.strokeStyle = 'rgba(255,255,255,' + (0.36 * ridgeAmt).toFixed(3) + ')';
+          c.lineWidth = Math.max(0.42, rr * 0.028);
           c.beginPath();
-          c.moveTo(T[5][0], T[5][1]); c.lineTo(T[6][0], T[6][1]);
-          c.lineTo(T[7][0], T[7][1]); c.lineTo(ox, oy);
+          for (i = 0; i < 8; i++) i ? c.lineTo(T[i][0], T[i][1]) : c.moveTo(T[i][0], T[i][1]);
           c.closePath();
-          c.fill();
+          c.stroke();
         }
+        c.restore();
       }
-      c.restore();
-
-      // Refined facet edge highlights (fade in cleanly only at medium-high LOD)
-      var ridgeAmt = smoothstep(0.45, 1.0, lod);
-      if (ridgeAmt > 0.02) {
-        c.lineJoin = 'round';
-        c.globalAlpha = 1;
-        c.strokeStyle = 'rgba(0,0,0,' + (0.10 * ridgeAmt).toFixed(3) + ')';
-        c.lineWidth = Math.max(0.40, rr * 0.024);
-        c.beginPath();
-        for (i = 0; i < 8; i++) {
-          c.moveTo(T[i][0], T[i][1]); c.lineTo(M[i][0], M[i][1]);
-          c.lineTo(T[(i + 1) % 8][0], T[(i + 1) % 8][1]);
-          c.moveTo(M[i][0], M[i][1]); c.lineTo(G[i * 2 + 1][0], G[i * 2 + 1][1]);
-        }
-        c.stroke();
-      }
-      var tableEdgeAmt = smoothstep(0.22, 1.0, lod);
-      if (tableEdgeAmt > 0.02) {
-        c.globalAlpha = 1;
-        c.strokeStyle = 'rgba(255,254,248,' + (0.66 * tableEdgeAmt).toFixed(3) + ')';
-        c.lineWidth = Math.max(0.48, rr * 0.034);
-        c.beginPath();
-        for (i = 0; i < 8; i++) {
-          if (i) c.lineTo(T[i][0], T[i][1]); else c.moveTo(T[i][0], T[i][1]);
-        }
-        c.closePath();
-        c.stroke();
-      }
-      c.restore();
     }
+
+    // 2D. Faceted 3D shadow volume (identical white-crystal geometry)
+    var fSteps = 4;
+    var halfSpan = shSpan * 0.54;
+    var coreHalf = shSpan * (0.20 + shConc * 0.24);
+    var apexShift = (0.14 - shConc * 0.24) * rr;
+    var ax0 = Math.cos(shAng) * apexShift, ay0 = Math.sin(shAng) * apexShift;
+    var wrapA = shDepth * (0.08 + 0.26 * volAmt);
+    var coreA = shDepth * (0.12 + 0.42 * volAmt) * (0.76 + 0.38 * shConc);
+
+    c.beginPath();
+    c.moveTo(ax0, ay0);
+    for (i = 0; i <= fSteps; i++) {
+      var fa = shAng - halfSpan + (2 * halfSpan * i / fSteps);
+      c.lineTo(Math.cos(fa) * Rg, Math.sin(fa) * Rg);
+    }
+    c.closePath();
+    c.fillStyle = 'rgba(34,38,44,' + (wrapA * 0.78).toFixed(3) + ')';
+    c.fill();
+
+    var coreApex = (0.22 - shConc * 0.22) * rr;
+    var cx1 = Math.cos(shAng) * coreApex, cy1 = Math.sin(shAng) * coreApex;
+    c.beginPath();
+    c.moveTo(cx1, cy1);
+    for (i = 0; i <= 3; i++) {
+      var ca = shAng - coreHalf + (2 * coreHalf * i / 3);
+      c.lineTo(Math.cos(ca) * Rg, Math.sin(ca) * Rg);
+    }
+    c.closePath();
+    c.fillStyle = 'rgba(24,28,34,' + (coreA * 0.78).toFixed(3) + ')';
+    c.fill();
+
+    // 2E. Dazzling pure-white specular crown
+    var hx = lx * 0.90, hy = ly * 0.90;
+    var hRad = rr * (0.60 + 0.14 * (1 - volAmt) - lod * 0.10);
+    var spec = c.createRadialGradient(hx, hy, rr * 0.03, hx * 0.78, hy * 0.78, hRad);
+    var peakAlpha = Math.max(0.88, Math.min(1.0, 0.96 + bias * 0.32));
+    spec.addColorStop(0.00, 'rgba(255,255,255,' + peakAlpha.toFixed(3) + ')');
+    spec.addColorStop(0.36, 'rgba(255,255,255,' + (peakAlpha * 0.92).toFixed(3) + ')');
+    spec.addColorStop(0.64, 'rgba(248,251,255,' + (peakAlpha * 0.44).toFixed(3) + ')');
+    spec.addColorStop(1.00, 'rgba(248,251,255,0)');
+    c.fillStyle = spec;
+    c.beginPath(); c.arc(hx * 0.78, hy * 0.78, hRad, 0, TAU); c.fill();
+
+    // Exact Photoshop Multiply on RGB channels only, tapering tint smoothly in near-white speculars
+    // so colored diamonds keep the exact same bright-facet shape, area, and sparkle as white crystal.
+    if (tintStop && buf) {
+      var img = c.getImageData(0, 0, buf.cell, buf.cell);
+      var d = img.data;
+      var tR = tintStop[0] / 255, tG = tintStop[1] / 255, tB = tintStop[2] / 255;
+      for (var pi = 0; pi < d.length; pi += 4) {
+        if (!d[pi + 3]) continue;
+        var r0 = d[pi], g0 = d[pi + 1], b0 = d[pi + 2];
+        var L = (0.299 * r0 + 0.587 * g0 + 0.114 * b0) / 255;
+        var hiKeep = smoothstep(0.74, 0.98, L);
+        var m = 0.86 * (1 - hiKeep * 0.86);
+        d[pi] = (r0 * (1 - m + m * tR)) | 0;
+        d[pi + 1] = (g0 * (1 - m + m * tG)) | 0;
+        d[pi + 2] = (b0 * (1 - m + m * tB)) | 0;
+      }
+      c.putImageData(img, 0, 0);
+    }
+
+    // Tight pinpoint specular flash
+    var px = lx * 1.04, py = ly * 1.04, pRad = rr * (0.28 + 0.08 * (1 - volAmt));
+    var pin = c.createRadialGradient(px, py, 0, px, py, pRad);
+    pin.addColorStop(0, 'rgba(255,255,255,1)');
+    pin.addColorStop(0.55, 'rgba(255,255,255,0.68)');
+    pin.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = pin;
+    c.beginPath(); c.arc(px, py, pRad, 0, TAU); c.fill();
+
+    // 2F. Subtle secondary internal prism gleam
+    if (secAmt > 0.02) {
+      var sx2 = Math.cos(secAng) * rr * 0.46;
+      var sy2 = Math.sin(secAng) * rr * 0.46;
+      var sRad = rr * 0.28;
+      var sAlpha = Math.min(0.86, peakAlpha * secAmt);
+      var spec2 = c.createRadialGradient(sx2, sy2, 0, sx2, sy2, sRad);
+      spec2.addColorStop(0, 'rgba(255,255,255,' + sAlpha.toFixed(3) + ')');
+      spec2.addColorStop(0.52, sampleCrystalAlpha(basePal, 0.86, sAlpha * 0.45));
+      spec2.addColorStop(1, sampleCrystalAlpha(basePal, 0.80, 0));
+      c.fillStyle = spec2;
+      c.beginPath(); c.arc(sx2, sy2, sRad, 0, TAU); c.fill();
+    }
+
     c.restore();
 
-    // Composite crystal body (96% at small LOD so dark backdrops don't dull colors, 90% at macro LOD)
     if (buf) {
-      g.save();
-      g.globalAlpha = 0.90 + 0.06 * small;
       g.drawImage(buf.canvas, -half, -half);
-      g.restore();
     }
 
-    // Subtle upper-left specular rim highlight (clean & luminous at all LODs)
-    g.strokeStyle = 'rgba(255,254,248,' + (0.64 + 0.10 * lod).toFixed(2) + ')';
-    g.lineWidth = Math.max(0.45, rr * 0.045);
-    g.lineCap = 'round';
-    g.beginPath();
-    g.arc(0, 0, rr * 0.92, Math.PI * 1.06, Math.PI * 1.46);
-    g.stroke();
-
-    // Compact macro diamond glint ONLY when zoomed in (lod > 0.55)
-    if (glint && lod > 0.55) {
-      var gAmt = (lod - 0.55) / 0.45;
-      var gx = -rr * 0.24 + tiltX * rr * 0.30;
-      var gy = -rr * 0.26 + tiltY * rr * 0.30;
-      g.save();
-      g.globalAlpha = gAmt * 0.78;
-      var core = g.createRadialGradient(gx, gy, 0, gx, gy, rr * 0.48);
-      core.addColorStop(0, 'rgba(255,255,252,0.95)');
-      core.addColorStop(0.45, 'rgba(255,253,244,0.34)');
-      core.addColorStop(1, 'rgba(255,253,244,0)');
-      g.fillStyle = core;
-      g.beginPath(); g.arc(gx, gy, rr * 0.48, 0, TAU); g.fill();
-      g.translate(gx, gy);
-      g.rotate(angle * 0.35 + 0.22);
-      g.fillStyle = 'rgba(255,255,252,0.88)';
-      var arm = rr * (0.72 + 0.24 * gAmt), w = Math.max(0.50, rr * 0.085);
+    // 3. White specular rim ONLY on ~20% of stones (hasRim); remaining ~80% have no white border
+    if (hasRim) {
+      var rimGrad = g.createLinearGradient(lx * 2, ly * 2, -lx * 2, -ly * 2);
+      rimGrad.addColorStop(0, isClear ? 'rgba(255,255,255,0.82)' : sampleCrystalAlpha(pal, 0.96, 0.72));
+      rimGrad.addColorStop(0.45, 'rgba(255,255,255,0.12)');
+      rimGrad.addColorStop(1, 'rgba(18,20,26,' + (0.12 + 0.20 * volAmt).toFixed(3) + ')');
+      g.strokeStyle = rimGrad;
+      g.lineWidth = Math.max(0.45, rr * 0.082);
       g.beginPath();
-      g.moveTo(0, -arm); g.lineTo(w, -w); g.lineTo(arm, 0); g.lineTo(w, w);
-      g.lineTo(0, arm);  g.lineTo(-w, w); g.lineTo(-arm, 0); g.lineTo(-w, -w);
-      g.closePath();
-      g.fill();
+      g.arc(0, 0, rr * 0.975, 0, TAU);
+      g.stroke();
+    } else if (volAmt > 0.25) {
+      // Subtle shadow-side definition only, zero white outline
+      g.strokeStyle = 'rgba(18,20,26,' + (0.18 * volAmt).toFixed(3) + ')';
+      g.lineWidth = Math.max(0.40, rr * 0.065);
+      g.beginPath();
+      g.arc(0, 0, rr * 0.975, shAng - 0.85, shAng + 0.85);
+      g.stroke();
+    }
+
+    // 4. Sparkling diamond bloom on glint stones
+    if (glint) {
+      g.save();
+      var bloomR = rr * (0.62 + 0.12 * (1 - volAmt));
+      var core = g.createRadialGradient(px, py, 0, px, py, bloomR);
+      core.addColorStop(0, 'rgba(255,255,255,0.92)');
+      core.addColorStop(0.42, 'rgba(255,255,255,0.36)');
+      core.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = core;
+      g.beginPath(); g.arc(px, py, bloomR, 0, TAU); g.fill();
       g.restore();
     }
     g.restore();
   }
 
+  // 32 coherent stone variants: unified upper-left key light, ~20% random white rim
   var gemVariants = Array.from({length: 32}, function (_, v) {
     var tiers = [
       0,2,3,1, 4,2,3,1,
@@ -758,19 +833,49 @@
       2,1,3,2, 4,3,0,4
     ];
     var tier = tiers[v];
-    var tiltDir = (v * 2.399963229728653 + 0.7) % TAU;
-    var tiltMag = 0.08 + ((v * 7 + 3) % 11) / 10 * 0.20;
-    var biasMap = [-0.14, 0.00, 0.10, 0.20, 0.28];
-    var tableMap = [-0.24, -0.02, 0.14, 0.28, 0.38];
+    var BASE_LIGHT = 3.88; // ~10:30 upper-left coherent key light
+    var u1 = (((v * 11 + 5) % 32) / 31) * 2 - 1;
+    var u2 = (((v * 7 + 3) % 17) / 16) * 2 - 1;
+    var u3 = (((v * 13 + 1) % 19) / 18) * 2 - 1;
+    var lightAng = (BASE_LIGHT + u1 * 0.44 + TAU) % TAU;
+    var lightEcc = 0.28 + ((v * 7 + 3) % 11) / 10 * 0.16;
+    var shAng = (lightAng + Math.PI + u2 * 0.20 + TAU) % TAU;
+    var shDepth = 0.42 + ((v * 5 + 1) % 7) * 0.026;
+    var shConc = 0.42 + (((v * 11 + 4) % 13) / 12) * 0.36; // non-fixed 42%..78% shadow concentration
+    var shSpan = 1.28 + shConc * 1.12; // angular facet span (~73..125 deg)
+    var shLift = 0.045 + (((v * 13 + 5) % 11) / 10) * 0.05; // random ~4.5%..9.5% brightness lift (avg ~7%)
+    var extAng = (BASE_LIGHT + Math.PI + u3 * 0.22 + TAU) % TAU;
+    var extDist = 0.07 + ((v * 5 + 2) % 6) * 0.016;
+    var hasSec = (v % 8) < 4;
+    var secAng = (lightAng + Math.PI - 0.35 + (v % 5) * 0.18 + TAU) % TAU;
+    var secAmt = hasSec ? (0.30 + (v % 4) * 0.08) : 0;
+    var tiltMag = 0.08 + ((v * 7 + 3) % 11) / 10 * 0.18;
+    var biasMap = [-0.08, -0.02, 0.04, 0.12, 0.22];
+    var tableMap = [-0.14, 0.00, 0.12, 0.22, 0.32];
+    var hasRim = (v === 1 || v === 6 || v === 12 || v === 17 || v === 23 || v === 29); // 6/32 ≈ 19%
     return {
       vIdx: v,
       angle: (v * 2.399963229728653) % TAU,
-      tiltX: Math.cos(tiltDir) * tiltMag,
-      tiltY: Math.sin(tiltDir) * tiltMag,
+      lightAng: lightAng,
+      lightEcc: lightEcc,
+      shAng: shAng,
+      shDepth: shDepth,
+      shConc: shConc,
+      shSpan: shSpan,
+      shLift: shLift,
+      extAng: extAng,
+      extDist: extDist,
+      secAng: secAng,
+      secAmt: secAmt,
+      bDx: Math.cos(shAng),
+      bDy: Math.sin(shAng),
+      tiltX: Math.cos(lightAng) * tiltMag,
+      tiltY: Math.sin(lightAng) * tiltMag,
       bias: biasMap[tier],
-      tableBias: tableMap[tier] + (((v * 5) % 7) - 3) * 0.05,
-      scale: 0.94 + ((v * 5 + 2) % 9) * 0.013,
-      glint: tier === 4
+      tableBias: tableMap[tier] + (((v * 5) % 7) - 3) * 0.04,
+      scale: 0.95 + ((v * 5 + 2) % 9) * 0.011,
+      glint: tier === 4,
+      hasRim: hasRim
     };
   });
 
@@ -783,6 +888,7 @@
   function gemSheet(pal, radius, lod) {
     var sheetDpr = radius < 6 ? 2 : 1;
     var sr = radius * sheetDpr;
+    var volAmt = smoothstep(2.2, 7.5, radius);
     var cell = Math.ceil(sr * 3.5) + 6;
     var cols = 8, rows = 4;
     var sheet = document.createElement('canvas');
@@ -794,7 +900,7 @@
       var col = v % cols, row = (v / cols) | 0;
       g.save();
       g.translate(cell * (col + 0.5), cell * (row + 0.5));
-      drawGem(g, pal, sr, opts, buf, lod, false);
+      drawGem(g, pal, sr, opts, buf, lod, false, volAmt);
       g.restore();
     });
     return {sheet: sheet, cell: cell, drawSize: cell / sheetDpr, cols: cols, rows: rows, variants: gemVariants.length};
@@ -803,6 +909,7 @@
   function rainbowSheet(radius, lod) {
     var sheetDpr = radius < 6 ? 2 : 1;
     var sr = radius * sheetDpr;
+    var volAmt = smoothstep(2.2, 7.5, radius);
     var cell = Math.ceil(sr * 3.5) + 6;
     var steps = Math.min(36, Math.max(18, Math.floor(3840 / cell)));
     var rows = [
@@ -824,7 +931,7 @@
         });
         g.save();
         g.translate(cell * (k + 0.5), cell * (rIdx + 0.5));
-        drawGem(g, pal, sr, rowOpts, buf, lod, true);
+        drawGem(g, pal, sr, rowOpts, buf, lod, true, volAmt);
         g.restore();
       }
     }
@@ -851,9 +958,65 @@
     return entry;
   }
 
-  function renderStones(targetCtx, layout, scale, offsetX, offsetY, exact, minDim) {
+  var cachedPhotoEnv = null;
+  function getPhotoEnv(srcImg) {
+    if (!srcImg) return null;
+    var key = [
+      photo ? (photo.src || photo.naturalWidth) : 0,
+      $('ev').value,
+      $('hue').value,
+      selectedFilm()
+    ].join('|');
+    if (cachedPhotoEnv && cachedPhotoEnv.image === photo && cachedPhotoEnv.key === key) {
+      return cachedPhotoEnv;
+    }
+    var mid = document.createElement('canvas');
+    mid.width = 96; mid.height = 96;
+    var mg = mid.getContext('2d');
+    mg.imageSmoothingEnabled = true;
+    mg.drawImage(srcImg, 0, 0, 96, 96);
+    var small = document.createElement('canvas');
+    small.width = 48; small.height = 48;
+    var sg = small.getContext('2d', {willReadFrequently: true});
+    sg.imageSmoothingEnabled = true;
+    sg.drawImage(mid, 0, 0, 48, 48);
+    var data = sg.getImageData(0, 0, 48, 48).data;
+    var sumR = 0, sumG = 0, sumB = 0, sumW = 0;
+    for (var i = 0; i < data.length; i += 4) {
+      var r = data[i], g = data[i + 1], b = data[i + 2];
+      var luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      var w = 0.25 + luma * 0.75;
+      sumR += r * w; sumG += g * w; sumB += b * w; sumW += w;
+    }
+    var ambR = sumW ? sumR / sumW : 128;
+    var ambG = sumW ? sumG / sumW : 120;
+    var ambB = sumW ? sumB / sumW : 112;
+    mid.width = 0; mid.height = 0;
+    small.width = 0; small.height = 0;
+    cachedPhotoEnv = {image: photo, key: key, size: 48, data: data, amb: [ambR, ambG, ambB]};
+    return cachedPhotoEnv;
+  }
+
+  function sampleEnvBilinear(data, size, fx, fy) {
+    var x = Math.max(0, Math.min(size - 1.001, fx));
+    var y = Math.max(0, Math.min(size - 1.001, fy));
+    var x0 = x | 0, y0 = y | 0;
+    var x1 = Math.min(size - 1, x0 + 1), y1 = Math.min(size - 1, y0 + 1);
+    var tx = x - x0, ty = y - y0;
+    var i00 = (y0 * size + x0) * 4, i10 = (y0 * size + x1) * 4;
+    var i01 = (y1 * size + x0) * 4, i11 = (y1 * size + x1) * 4;
+    var w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+    return [
+      data[i00] * w00 + data[i10] * w10 + data[i01] * w01 + data[i11] * w11,
+      data[i00 + 1] * w00 + data[i10 + 1] * w10 + data[i01 + 1] * w01 + data[i11 + 1] * w11,
+      data[i00 + 2] * w00 + data[i10 + 2] * w10 + data[i01 + 2] * w01 + data[i11 + 2] * w11
+    ];
+  }
+
+  function renderStones(targetCtx, layout, scale, offsetX, offsetY, exact, minDim, sceneCtx) {
     if (!layout || !layout.stones.length) return;
     var isRainbow = layout.colorMode === 'rainbow';
+    var isClear = layout.colorMode === 'clear';
     var byRadius = new Map();
     for (var i = 0; i < layout.stones.length; i++) {
       var st = layout.stones[i];
@@ -862,11 +1025,21 @@
       if (!list) { list = []; byRadius.set(key, list); }
       list.push(st);
     }
+    var env = sceneCtx && sceneCtx.env ? sceneCtx.env : null;
+    var envData = env ? env.data : null;
+    var envSize = env ? env.size : 0;
+    var amb = env ? env.amb : null;
+    var scx = sceneCtx ? sceneCtx.cx : 0, scy = sceneCtx ? sceneCtx.cy : 0;
+    var sturns = sceneCtx ? (sceneCtx.turns % 4) : 0;
+    var scw = sceneCtx && sceneCtx.cw ? sceneCtx.cw : 1;
+    var sch = sceneCtx && sceneCtx.ch ? sceneCtx.ch : 1;
+
     targetCtx.save();
     targetCtx.imageSmoothingEnabled = true;
     targetCtx.imageSmoothingQuality = 'high';
     byRadius.forEach(function (list) {
       var destR = list[0].r * scale;
+      var volAmt = smoothstep(2.2, 7.5, destR);
       var lod = 0;
       if (minDim && minDim > 0) {
         var relR = destR / minDim;
@@ -878,16 +1051,121 @@
       var half = actualSize / 2;
       for (var k = 0; k < list.length; k++) {
         var s = list[k];
-        var dx = offsetX + (s.gx + s.jx) * scale - half;
-        var dy = offsetY + (s.gy + s.jy) * scale - half;
+        var cx0 = offsetX + (s.gx + s.jx) * scale;
+        var cy0 = offsetY + (s.gy + s.jy) * scale;
+        var vSlot = (s.hash >>> 10) % gemVariants.length;
+        var envSample = null;
+        if (envData) {
+          var rx = cx0, ry = cy0;
+          if (sturns === 1) { rx = cy0; ry = -cx0; }
+          else if (sturns === 2) { rx = -cx0; ry = -cy0; }
+          else if (sturns === 3) { rx = -cy0; ry = cx0; }
+          var fx = ((scx + rx) / scw) * (envSize - 1);
+          var fy = ((scy + ry) / sch) * (envSize - 1);
+          var rgb = sampleEnvBilinear(envData, envSize, fx, fy);
+          // 94% local pixel average so each stone's shadow reflects its exact underlying backdrop patch
+          var mr = rgb[0] * 0.94 + amb[0] * 0.06;
+          var mg = rgb[1] * 0.94 + amb[1] * 0.06;
+          var mb = rgb[2] * 0.94 + amb[2] * 0.06;
+          var luma = (0.299 * mr + 0.587 * mg + 0.114 * mb) / 255;
+          var vOpt = gemVariants[vSlot];
+          var bDx = vOpt.bDx, bDy = vOpt.bDy;
+          envSample = {mr: mr, mg: mg, mb: mb, luma: luma, bDx: bDx, bDy: bDy, vOpt: vOpt};
+
+          // Subtle background-tinted separation rim on bright backdrops
+          if (luma > 0.36) {
+            var sepA = (luma - 0.36) * (0.26 + 0.22 * volAmt);
+            var sepR = Math.max(0, Math.min(255, (mr * 0.34) | 0));
+            var sepG = Math.max(0, Math.min(255, (mg * 0.32) | 0));
+            var sepB = Math.max(0, Math.min(255, (mb * 0.32) | 0));
+            targetCtx.fillStyle = 'rgba(' + sepR + ',' + sepG + ',' + sepB + ',' + sepA.toFixed(3) + ')';
+            targetCtx.beginPath();
+            targetCtx.arc(cx0 + bDx * destR * 0.08, cy0 + bDy * destR * 0.08, destR * 1.03, 0, TAU);
+            targetCtx.fill();
+          }
+        }
+        var dx = cx0 - half, dy = cy0 - half;
         if (isRainbow) {
           var slot = Math.floor(s.hue / 360 * pack.steps) % pack.steps;
           var rowSlot = (s.hash >>> 10) % pack.rows;
           targetCtx.drawImage(sheet, slot * cell, rowSlot * cell, cell, cell, dx, dy, actualSize, actualSize);
         } else {
-          var vSlot = (s.hash >>> 10) % pack.variants;
           var col = vSlot % pack.cols, row = (vSlot / pack.cols) | 0;
           targetCtx.drawImage(sheet, col * cell, row * cell, cell, cell, dx, dy, actualSize, actualSize);
+        }
+        // Faceted local-background color overlay strictly onto the shadow wedges
+        // (synced across clear & colored diamonds; highlights remain 100% pure).
+        if (envSample) {
+          var er = envSample.mr, eg = envSample.mg, eb = envSample.mb;
+          var el = 0.299 * er + 0.587 * eg + 0.114 * eb;
+          var cr0 = Math.max(0, Math.min(255, el + (er - el) * 1.48));
+          var cg0 = Math.max(0, Math.min(255, el + (eg - el) * 1.48));
+          var cb0 = Math.max(0, Math.min(255, el + (eb - el) * 1.48));
+          if (!isClear) {
+            var gemTint = isRainbow
+              ? hslToRgb(s.hue, 88, 56)
+              : (palettes[layout.colorMode] || palettes.clear).stops[2];
+            cr0 = cr0 * 0.45 + gemTint[0] * 0.55;
+            cg0 = cg0 * 0.45 + gemTint[1] * 0.55;
+            cb0 = cb0 * 0.45 + gemTint[2] * 0.55;
+          }
+          var alphaScale = isClear ? 1 : 0.68;
+          var vo = envSample.vOpt;
+          var shA = vo.shAng, shC = vo.shConc, shSp = vo.shSpan;
+          var lift = (vo.shLift === undefined ? 0.07 : vo.shLift) * (isClear ? 255 : 110); // ~7% clear, ~3% colored
+          var R0 = destR * 0.98;
+          var halfSp = shSp * 0.54;
+          var coreH = shSp * (0.20 + shC * 0.24);
+          var apex1 = (0.14 - shC * 0.24) * R0;
+          var ax1 = cx0 + envSample.bDx * apex1, ay1 = cy0 + envSample.bDy * apex1;
+
+          // 1. Outer shadow-side facet wedge: lifted ~7% above dark backdrops (random per stone via shLift)
+          var wR = Math.max(0, Math.min(255, Math.max(cr0 * 0.72 + lift * 0.65, er + lift * 1.05) | 0));
+          var wG = Math.max(0, Math.min(255, Math.max(cg0 * 0.72 + lift * 0.65, eg + lift * 1.05) | 0));
+          var wB = Math.max(0, Math.min(255, Math.max(cb0 * 0.72 + lift * 0.65, eb + lift * 1.05) | 0));
+          var wAlpha = (0.22 + 0.34 * volAmt) * alphaScale;
+          targetCtx.fillStyle = 'rgba(' + wR + ',' + wG + ',' + wB + ',' + wAlpha.toFixed(3) + ')';
+          targetCtx.beginPath();
+          targetCtx.moveTo(ax1, ay1);
+          for (var fi = 0; fi <= 4; fi++) {
+            var fa = shA - halfSp + (2 * halfSp * fi / 4);
+            targetCtx.lineTo(cx0 + Math.cos(fa) * R0, cy0 + Math.sin(fa) * R0);
+          }
+          targetCtx.closePath();
+          targetCtx.fill();
+
+          // 2. Concentrated shadow-core facet wedges (variable 42%..78% per stone): ~6-7% above dark bg
+          var apex2 = (0.22 - shC * 0.22) * R0;
+          var ax2 = cx0 + envSample.bDx * apex2, ay2 = cy0 + envSample.bDy * apex2;
+          var kR = Math.max(0, Math.min(255, Math.max(cr0 * 0.54 + lift * 0.45, er + lift * 0.85) | 0));
+          var kG = Math.max(0, Math.min(255, Math.max(cg0 * 0.54 + lift * 0.45, eg + lift * 0.85) | 0));
+          var kB = Math.max(0, Math.min(255, Math.max(cb0 * 0.54 + lift * 0.45, eb + lift * 0.85) | 0));
+          var kAlpha = (0.28 + 0.48 * volAmt) * (0.78 + 0.36 * shC) * alphaScale;
+          targetCtx.fillStyle = 'rgba(' + kR + ',' + kG + ',' + kB + ',' + kAlpha.toFixed(3) + ')';
+          targetCtx.beginPath();
+          targetCtx.moveTo(ax2, ay2);
+          for (var ci = 0; ci <= 3; ci++) {
+            var ca = shA - coreH + (2 * coreH * ci / 3);
+            targetCtx.lineTo(cx0 + Math.cos(ca) * R0, cy0 + Math.sin(ca) * R0);
+          }
+          targetCtx.closePath();
+          targetCtx.fill();
+
+          // 3. Lower-girdle lifted local color bounce wedge
+          var bR = Math.min(255, (cr0 + lift * 1.15) | 0);
+          var bG = Math.min(255, (cg0 + lift * 1.15) | 0);
+          var bB = Math.min(255, (cb0 + lift * 1.15) | 0);
+          var bA = (0.22 + 0.24 * envSample.luma) * (0.45 + 0.55 * volAmt) * alphaScale;
+          targetCtx.fillStyle = 'rgba(' + bR + ',' + bG + ',' + bB + ',' + bA.toFixed(3) + ')';
+          targetCtx.beginPath();
+          var ba0 = shA - halfSp * 0.72, ba1 = shA + halfSp * 0.72;
+          targetCtx.moveTo(cx0 + Math.cos(ba0) * R0 * 0.54, cy0 + Math.sin(ba0) * R0 * 0.54);
+          targetCtx.lineTo(cx0 + Math.cos(ba0) * R0, cy0 + Math.sin(ba0) * R0);
+          targetCtx.lineTo(cx0 + Math.cos(shA) * R0, cy0 + Math.sin(shA) * R0);
+          targetCtx.lineTo(cx0 + Math.cos(ba1) * R0, cy0 + Math.sin(ba1) * R0);
+          targetCtx.lineTo(cx0 + Math.cos(ba1) * R0 * 0.54, cy0 + Math.sin(ba1) * R0 * 0.54);
+          targetCtx.closePath();
+          targetCtx.fill();
         }
       }
     });
@@ -1561,44 +1839,25 @@
         var i1 = idx2;
         idx2++;
 
-        // Re-check leading edge against stones just placed on earlier islands of this same ridge
+        // Re-check both ends against stones just placed on earlier islands of this same ridge
         while (i0 <= i1 && checkClear(samples[i0].x, samples[i0].y, ridgeOuterMin, seatMin) < 0) i0++;
+        while (i1 >= i0 && checkClear(samples[i1].x, samples[i1].y, ridgeOuterMin, seatMin) < 0) i1--;
         if (i0 > i1) continue;
 
         var sStart = samples[i0].s, sEnd = samples[i1].s, span = sEnd - sStart;
-        var blockedStart = i0 > 0, blockedEnd = i1 < samples.length - 1;
-        var gapsCount = (blockedStart ? 1 : 0) + (blockedEnd ? 1 : 0);
         var maxK = Math.floor(span / seatMin) + 1;
-        var k;
-        if (gapsCount === 2) {
-          k = Math.max(1, Math.round((span + 2 * seatMin) / pitch) - 1);
-        } else if (gapsCount === 1) {
-          k = Math.max(1, Math.round((span + seatMin) / pitch));
-        } else {
-          k = span < seatMin ? 1 : Math.max(1, Math.round(span / pitch) + 1);
-        }
+        var k = span < seatMin ? 1 : Math.max(1, Math.round(span / pitch) + 1);
         if (k > maxK) k = maxK;
 
         var targets = [];
         if (k === 1) {
-          if (gapsCount === 1) {
-            var idealInset = Math.max(0, pitch - seatMin);
-            targets.push(blockedStart
-              ? Math.min(sEnd, sStart + idealInset)
-              : Math.max(sStart, sEnd - idealInset));
-          } else {
-            targets.push((sStart + sEnd) * 0.5);
-          }
+          targets.push((sStart + sEnd) * 0.5);
         } else {
-          var a0 = blockedStart ? (sStart - seatMin) : sStart;
-          var a1 = blockedEnd ? (sEnd + seatMin) : sEnd;
-          var stepS = (a1 - a0) / (k + gapsCount - 1);
-          for (var ki = 0; ki < k; ki++) {
-            var st = blockedStart ? (a0 + (ki + 1) * stepS) : (a0 + ki * stepS);
-            targets.push(Math.max(sStart, Math.min(sEnd, st)));
-          }
+          var stepS = span / (k - 1);
+          for (var ki = 0; ki < k; ki++) targets.push(sStart + ki * stepS);
         }
 
+        var maxOff = Math.max(4, Math.ceil(seatMin * 0.45 / ds));
         for (var ti = 0; ti < targets.length; ti++) {
           var ts = targets[ti];
           var loS = i0, hiS = i1;
@@ -1609,7 +1868,7 @@
           if (loS > i0 && Math.abs(samples[loS - 1].s - ts) < Math.abs(samples[loS].s - ts)) loS--;
           var placed = place(samples[loS].x, samples[loS].y, radius, seatMin, 0, false, ridgeOuterMin);
           if (!placed) {
-            for (var offS = 1; offS <= 3 && !placed; offS++) {
+            for (var offS = 1; offS <= maxOff && !placed; offS++) {
               if (loS + offS <= i1 && place(samples[loS + offS].x, samples[loS + offS].y, radius, seatMin, 0, false, ridgeOuterMin)) placed = true;
               else if (loS - offS >= i0 && place(samples[loS - offS].x, samples[loS - offS].y, radius, seatMin, 0, false, ridgeOuterMin)) placed = true;
             }
@@ -1804,7 +2063,7 @@
     return 0.70 * (1 + Number($('diam').value) / 100);
   }
   function currentPitchSpacing() {
-    return 1.13 * (1 + Number($('pitch').value) / 100);
+    return Number($('pitch').value) / 1.20;
   }
 
   function makeLayer() {
@@ -1812,7 +2071,7 @@
     stoneLayout = null;
     solidLayout = null;
     $('diamValue').value = formatSignedPct($('diam').value);
-    $('pitchValue').value = formatSignedPct($('pitch').value);
+    $('pitchValue').value = Number($('pitch').value).toFixed(2) + 'd';
     pathOverlay = null;
     var fontCfg = fontConfigs[selectedFont()];
     var upper = $('uppercase').checked;
@@ -2235,6 +2494,7 @@
   }
 
   function draw(exporting) {
+    var envSrc = null;
     if (photo) {
       var pDims = exporting
         ? safePhotoDims(photo.naturalWidth, photo.naturalHeight, 3072, 11000000)
@@ -2243,7 +2503,8 @@
         canvas.width = pDims.w; canvas.height = pDims.h;
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(adjustedPhoto(exporting), 0, 0, canvas.width, canvas.height);
+      envSrc = adjustedPhoto(exporting);
+      ctx.drawImage(envSrc, 0, 0, canvas.width, canvas.height);
     } else {
       canvas.width = 900; canvas.height = 700;
       var bg = ctx.createLinearGradient(0, 0, 900, 700);
@@ -2256,7 +2517,8 @@
       if (turns) ctx.rotate(-turns * Math.PI / 2);
       var viewMode = exporting ? selectedGlyphMode() : activeViewMode();
       if (viewMode === 'stones' && stoneLayout) {
-        renderStones(ctx, stoneLayout, box.scale, -box.w / 2, -box.h / 2, exporting, Math.min(canvas.width, canvas.height));
+        var sceneEnv = envSrc ? {env: getPhotoEnv(envSrc), cx: box.x, cy: box.y, turns: turns, cw: canvas.width, ch: canvas.height} : null;
+        renderStones(ctx, stoneLayout, box.scale, -box.w / 2, -box.h / 2, exporting, Math.min(canvas.width, canvas.height), sceneEnv);
       } else if (viewMode === 'original' && solidLayout) {
         renderSolidGlyph(ctx, solidLayout, box.scale, -box.w / 2, -box.h / 2, selectedColor());
       } else {
@@ -2316,6 +2578,7 @@
       processedPhoto = null;
       previewSource = null;
       exportSource = null;
+      cachedPhotoEnv = null;
       pendingAutoFit = true;
       $('uploadBtn').classList.remove('primary');
       saveBtn.classList.add('primary');
@@ -2595,8 +2858,10 @@
       var og = out.getContext('2d');
       og.imageSmoothingEnabled = true;
       og.imageSmoothingQuality = 'high';
+      var expEnvSrc = null;
       if (photo) {
-        og.drawImage(adjustedPhoto(true), 0, 0, out.width, out.height);
+        expEnvSrc = adjustedPhoto(true);
+        og.drawImage(expEnvSrc, 0, 0, out.width, out.height);
       } else {
         var bg = og.createLinearGradient(0, 0, out.width, out.height);
         bg.addColorStop(0, '#221d26'); bg.addColorStop(0.6, '#131219'); bg.addColorStop(1, '#09090c');
@@ -2608,8 +2873,9 @@
         og.translate(box.x, box.y);
         if (turns) og.rotate(-turns * Math.PI / 2);
         var exportMode = selectedGlyphMode();
+        var expScene = expEnvSrc ? {env: getPhotoEnv(expEnvSrc), cx: box.x, cy: box.y, turns: turns, cw: out.width, ch: out.height} : null;
         if (exportMode === 'original' && solidLayout) renderSolidGlyph(og, solidLayout, box.scale, -box.w / 2, -box.h / 2, selectedColor());
-        else if (stoneLayout) renderStones(og, stoneLayout, box.scale, -box.w / 2, -box.h / 2, true, Math.min(out.width, out.height));
+        else if (stoneLayout) renderStones(og, stoneLayout, box.scale, -box.w / 2, -box.h / 2, true, Math.min(out.width, out.height), expScene);
         else og.drawImage(layer, -box.w / 2, -box.h / 2, box.w, box.h);
         og.restore();
       }
