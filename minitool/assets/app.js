@@ -573,14 +573,19 @@
     c.fillStyle = dome;
     c.fillRect(-rr * 1.05, -rr * 1.05, rr * 2.1, rr * 2.1);
 
-    // 2B. Opposite-rim internal caustic bounce
-    var bx0 = -lx * 1.04, by0 = -ly * 1.04;
-    var bounce = c.createRadialGradient(bx0, by0, 0, bx0, by0, rr * 0.56);
-    bounce.addColorStop(0, sampleCrystalAlpha(basePal, Math.min(1, 0.90 + bias * 0.18), 0.42, vIdx % 3, 0.28));
-    bounce.addColorStop(0.52, sampleCrystalAlpha(basePal, Math.min(0.86, 0.64 + bias * 0.16), 0.18, -1, 0.42));
+    // Small-scale white-edge suppression (0 when small/zoomed-out -> zero white border; 1 when enlarged -> full original rim/caustic)
+    var rimAmt = smoothstep(0.15, 0.85, lod);
+
+    // 2B. Opposite-rim internal caustic bounce (pulled inward & softened when small to avoid outer white edge)
+    var bOff = 0.68 + 0.36 * rimAmt;
+    var bRad = rr * (0.42 + 0.14 * rimAmt);
+    var bx0 = -lx * bOff, by0 = -ly * bOff;
+    var bounce = c.createRadialGradient(bx0, by0, 0, bx0, by0, bRad);
+    bounce.addColorStop(0, sampleCrystalAlpha(basePal, Math.min(1, 0.90 + bias * 0.18), 0.15 + 0.27 * rimAmt, vIdx % 3, 0.28));
+    bounce.addColorStop(0.52, sampleCrystalAlpha(basePal, Math.min(0.86, 0.64 + bias * 0.16), 0.06 + 0.12 * rimAmt, -1, 0.42));
     bounce.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = bounce;
-    c.beginPath(); c.arc(bx0, by0, rr * 0.56, 0, TAU); c.fill();
+    c.beginPath(); c.arc(bx0, by0, bRad, 0, TAU); c.fill();
 
     // 2C. Progressive cut-crystal facet refraction as stone enlarges past 100% scale (lod > 0.08)
     if (lod > 0.08) {
@@ -789,11 +794,11 @@
       g.drawImage(buf.canvas, -half, -half);
     }
 
-    // 3. White specular rim ONLY on ~20% of stones (hasRim); remaining ~80% have no white border
-    if (hasRim) {
+    // 3. White specular rim ONLY on ~20% of stones (hasRim) when enlarged; completely suppressed when small
+    if (hasRim && rimAmt > 0.02) {
       var rimGrad = g.createLinearGradient(lx * 2, ly * 2, -lx * 2, -ly * 2);
-      rimGrad.addColorStop(0, isClear ? 'rgba(255,255,255,0.82)' : sampleCrystalAlpha(pal, 0.96, 0.72));
-      rimGrad.addColorStop(0.45, 'rgba(255,255,255,0.12)');
+      rimGrad.addColorStop(0, isClear ? ('rgba(255,255,255,' + (0.82 * rimAmt).toFixed(3) + ')') : sampleCrystalAlpha(pal, 0.96, 0.72 * rimAmt));
+      rimGrad.addColorStop(0.45, 'rgba(255,255,255,' + (0.12 * rimAmt).toFixed(3) + ')');
       rimGrad.addColorStop(1, 'rgba(18,20,26,' + (0.12 + 0.20 * volAmt).toFixed(3) + ')');
       g.strokeStyle = rimGrad;
       g.lineWidth = Math.max(0.45, rr * 0.082);
@@ -1151,19 +1156,22 @@
           targetCtx.closePath();
           targetCtx.fill();
 
-          // 3. Lower-girdle lifted local color bounce wedge
-          var bR = Math.min(255, (cr0 + lift * 1.15) | 0);
-          var bG = Math.min(255, (cg0 + lift * 1.15) | 0);
-          var bB = Math.min(255, (cb0 + lift * 1.15) | 0);
-          var bA = (0.22 + 0.24 * envSample.luma) * (0.45 + 0.55 * volAmt) * alphaScale;
+          // 3. Lower-girdle lifted local color bounce wedge (pulled inward on small stones to avoid pale outer edge)
+          var rimAmt = smoothstep(0.15, 0.85, lod);
+          var bLift = 0.60 + 0.55 * rimAmt;
+          var bR = Math.min(255, (cr0 + lift * bLift) | 0);
+          var bG = Math.min(255, (cg0 + lift * bLift) | 0);
+          var bB = Math.min(255, (cb0 + lift * bLift) | 0);
+          var bA = ((0.16 + 0.06 * rimAmt) + (0.18 + 0.06 * rimAmt) * envSample.luma) * (0.45 + 0.55 * volAmt) * alphaScale;
           targetCtx.fillStyle = 'rgba(' + bR + ',' + bG + ',' + bB + ',' + bA.toFixed(3) + ')';
           targetCtx.beginPath();
           var ba0 = shA - halfSp * 0.72, ba1 = shA + halfSp * 0.72;
-          targetCtx.moveTo(cx0 + Math.cos(ba0) * R0 * 0.54, cy0 + Math.sin(ba0) * R0 * 0.54);
-          targetCtx.lineTo(cx0 + Math.cos(ba0) * R0, cy0 + Math.sin(ba0) * R0);
-          targetCtx.lineTo(cx0 + Math.cos(shA) * R0, cy0 + Math.sin(shA) * R0);
-          targetCtx.lineTo(cx0 + Math.cos(ba1) * R0, cy0 + Math.sin(ba1) * R0);
-          targetCtx.lineTo(cx0 + Math.cos(ba1) * R0 * 0.54, cy0 + Math.sin(ba1) * R0 * 0.54);
+          var Rb = R0 * (0.86 + 0.14 * rimAmt);
+          targetCtx.moveTo(cx0 + Math.cos(ba0) * Rb * 0.54, cy0 + Math.sin(ba0) * Rb * 0.54);
+          targetCtx.lineTo(cx0 + Math.cos(ba0) * Rb, cy0 + Math.sin(ba0) * Rb);
+          targetCtx.lineTo(cx0 + Math.cos(shA) * Rb, cy0 + Math.sin(shA) * Rb);
+          targetCtx.lineTo(cx0 + Math.cos(ba1) * Rb, cy0 + Math.sin(ba1) * Rb);
+          targetCtx.lineTo(cx0 + Math.cos(ba1) * Rb * 0.54, cy0 + Math.sin(ba1) * Rb * 0.54);
           targetCtx.closePath();
           targetCtx.fill();
         }
