@@ -1982,20 +1982,36 @@
     polaroid: {grain:96, bloom:38, contrast:0.92, lift:0.098, whitePt:0.935, rolloff:0.22, sat:0.78, wb:[5,-9],  sh:[-11,9,7],  hi:[16,10,-15], greenDesat:0.65, greenShift:[8,-6],  chrome:0.20, soft:0.22, halation:0.10, vig:0.36, gScale:1.52, tint:[1.00,0.84,0.58]},
     cinestill:{grain:56, bloom:72, contrast:0.98, lift:0.068, whitePt:0.955, rolloff:0.24, sat:0.86, wb:[8,-12], sh:[6,1,-6],   hi:[20,7,-16],  greenDesat:0.42, greenShift:[10,-8], chrome:0.30, soft:0.16, halation:0.65, vig:0.36, gScale:1.18, tint:[1.00,0.68,0.36]}
   };
-  var processedPhoto = null, previewSource = null, photoFrame = 0;
+  var processedPhoto = null, previewSource = null, exportSource = null, photoFrame = 0;
+
+  function safePhotoDims(w, h, maxEdge, maxPixels) {
+    var s = 1;
+    var longest = Math.max(w, h);
+    if (longest > maxEdge) s = Math.min(s, maxEdge / longest);
+    if (w * h * s * s > maxPixels) s = Math.min(s, Math.sqrt(maxPixels / (w * h)));
+    return {
+      w: Math.max(1, Math.round(w * s)),
+      h: Math.max(1, Math.round(h * s))
+    };
+  }
 
   function photoBase(exporting) {
-    if (exporting) return photo;
-    var maxDim = 1400;
-    var longest = Math.max(photo.naturalWidth, photo.naturalHeight);
-    if (longest <= maxDim) return photo;
-    if (previewSource && previewSource.image === photo) return previewSource.canvas;
-    var s = maxDim / longest;
+    var maxEdge = exporting ? 3072 : 1400;
+    var maxPixels = exporting ? 11000000 : 2000000;
+    var dims = safePhotoDims(photo.naturalWidth, photo.naturalHeight, maxEdge, maxPixels);
+    if (dims.w === photo.naturalWidth && dims.h === photo.naturalHeight) return photo;
+    var slot = exporting ? exportSource : previewSource;
+    if (slot && slot.image === photo && slot.w === dims.w && slot.h === dims.h) return slot.canvas;
     var c = document.createElement('canvas');
-    c.width = Math.round(photo.naturalWidth * s);
-    c.height = Math.round(photo.naturalHeight * s);
-    c.getContext('2d').drawImage(photo, 0, 0, c.width, c.height);
-    previewSource = {image: photo, canvas: c};
+    c.width = dims.w;
+    c.height = dims.h;
+    var cg = c.getContext('2d');
+    cg.imageSmoothingEnabled = true;
+    cg.imageSmoothingQuality = 'high';
+    cg.drawImage(photo, 0, 0, dims.w, dims.h);
+    var entry = {image: photo, w: dims.w, h: dims.h, canvas: c};
+    if (exporting) exportSource = entry;
+    else previewSource = entry;
     return c;
   }
 
@@ -2220,8 +2236,11 @@
 
   function draw(exporting) {
     if (photo) {
-      if (canvas.width !== photo.naturalWidth || canvas.height !== photo.naturalHeight) {
-        canvas.width = photo.naturalWidth; canvas.height = photo.naturalHeight;
+      var pDims = exporting
+        ? safePhotoDims(photo.naturalWidth, photo.naturalHeight, 3072, 11000000)
+        : safePhotoDims(photo.naturalWidth, photo.naturalHeight, 1600, 2600000);
+      if (canvas.width !== pDims.w || canvas.height !== pDims.h) {
+        canvas.width = pDims.w; canvas.height = pDims.h;
       }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(adjustedPhoto(exporting), 0, 0, canvas.width, canvas.height);
@@ -2296,6 +2315,7 @@
       photo = image;
       processedPhoto = null;
       previewSource = null;
+      exportSource = null;
       pendingAutoFit = true;
       $('uploadBtn').classList.remove('primary');
       saveBtn.classList.add('primary');
@@ -2506,7 +2526,11 @@
   function closeExportModal() {
     exportSheet.hidden = true;
     exportImg.removeAttribute('src');
-    exportCanvas = null;
+    if (exportCanvas) {
+      exportCanvas.width = 0;
+      exportCanvas.height = 0;
+      exportCanvas = null;
+    }
     saveAlbumBtn.disabled = false;
     saveAlbumBtn.textContent = '保存到相册';
     if (exportBlobUrl) {
@@ -2521,11 +2545,53 @@
     if (e.target === exportSheet) closeExportModal();
   });
 
+  function encodeCanvasSafe(srcCanvas, preferJpeg, quality, maxEdge) {
+    var mime = preferJpeg ? 'image/jpeg' : 'image/png';
+    var target = srcCanvas;
+    var temp = null;
+    if (maxEdge) {
+      var longest = Math.max(srcCanvas.width, srcCanvas.height);
+      if (longest > maxEdge) {
+        var s = maxEdge / longest;
+        temp = document.createElement('canvas');
+        temp.width = Math.max(1, Math.round(srcCanvas.width * s));
+        temp.height = Math.max(1, Math.round(srcCanvas.height * s));
+        var tg = temp.getContext('2d');
+        tg.imageSmoothingEnabled = true;
+        tg.imageSmoothingQuality = 'high';
+        tg.drawImage(srcCanvas, 0, 0, temp.width, temp.height);
+        target = temp;
+      }
+    }
+    var url = preferJpeg ? target.toDataURL(mime, quality) : target.toDataURL(mime);
+    if (temp) { temp.width = 0; temp.height = 0; }
+    if (!url || url.indexOf('data:image/') !== 0 || url.length < 64) {
+      throw new Error('canvas_encode_empty');
+    }
+    return url;
+  }
+
+  function isPermissionError(err) {
+    var msg = String((err && (err.errMsg || err.message)) || '');
+    return /auth|deny|denied|permission|unauthorized|reject|权限/i.test(msg);
+  }
+
   saveBtn.addEventListener('click', function () {
     try {
+      if (exportCanvas) {
+        exportCanvas.width = 0;
+        exportCanvas.height = 0;
+        exportCanvas = null;
+      }
       var out = document.createElement('canvas');
-      out.width = photo ? photo.naturalWidth : 900;
-      out.height = photo ? photo.naturalHeight : 700;
+      if (photo) {
+        var outDims = safePhotoDims(photo.naturalWidth, photo.naturalHeight, 3072, 11000000);
+        out.width = outDims.w;
+        out.height = outDims.h;
+      } else {
+        out.width = 900;
+        out.height = 700;
+      }
       var og = out.getContext('2d');
       og.imageSmoothingEnabled = true;
       og.imageSmoothingQuality = 'high';
@@ -2548,6 +2614,8 @@
         og.restore();
       }
       exportCanvas = out;
+      var previewMime = photo ? 'image/jpeg' : 'image/png';
+      var previewQuality = photo ? 0.92 : undefined;
       if (typeof out.toBlob === 'function') {
         out.toBlob(function (blob) {
           if (!blob) { status.textContent = '导出失败，请尝试分辨率较小的图片。'; return; }
@@ -2557,9 +2625,9 @@
           saveAlbumBtn.disabled = false;
           saveAlbumBtn.textContent = '保存到相册';
           exportSheet.hidden = false;
-        }, 'image/png');
+        }, previewMime, previewQuality);
       } else {
-        exportImg.src = out.toDataURL('image/png');
+        exportImg.src = encodeCanvasSafe(out, !!photo, 0.92, 0);
         saveAlbumBtn.disabled = false;
         saveAlbumBtn.textContent = '保存到相册';
         exportSheet.hidden = false;
@@ -2585,16 +2653,30 @@
     }
     saveAlbumBtn.disabled = true;
     saveAlbumBtn.textContent = '正在保存…';
-    try {
-      var dataUrl = exportCanvas.toDataURL('image/png');
+
+    async function trySave(preferJpeg, quality, maxEdge, directFallback) {
+      var dataUrl = encodeCanvasSafe(exportCanvas, preferJpeg, quality, maxEdge);
       var filePath = dataUrl;
       if (typeof mt.writeTempFile === 'function') {
-        var tmp = await mt.writeTempFile({data: dataUrl});
-        if (tmp && tmp.filePath) filePath = tmp.filePath;
+        try {
+          var tmp = await mt.writeTempFile({data: dataUrl});
+          if (tmp && tmp.filePath) filePath = tmp.filePath;
+        } catch (writeErr) {
+          if (!directFallback) throw writeErr;
+        }
       }
       await mt.saveImageToPhotosAlbum({filePath: filePath});
+    }
+
+    try {
+      try {
+        await trySave(!!photo, 0.92, 0, false);
+      } catch (firstErr) {
+        if (isPermissionError(firstErr)) throw firstErr;
+        await trySave(true, 0.86, 2048, true);
+      }
       saveAlbumBtn.textContent = '已保存到相册';
-      status.textContent = '已保存原图至系统相册。';
+      status.textContent = '已保存图片至系统相册。';
       setTimeout(function () {
         if (!exportSheet.hidden) {
           saveAlbumBtn.disabled = false;
@@ -2603,8 +2685,16 @@
       }, 1800);
     } catch (err) {
       saveAlbumBtn.disabled = false;
-      saveAlbumBtn.textContent = '保存失败，点击重试';
-      status.textContent = '保存失败，请检查相册权限后重试。';
+      if (isPermissionError(err)) {
+        saveAlbumBtn.textContent = '请开启相册权限';
+        status.textContent = '未开启相册权限，请在系统设置中允许小红书访问照片后重试。';
+      } else {
+        var errCode = err && err.errCode != null ? String(err.errCode) : '';
+        var errMsg = String((err && (err.errMsg || err.message)) || '').trim();
+        var detail = errCode ? '（错误码 ' + errCode + '）' : (errMsg ? '（' + errMsg.slice(0, 36) + '）' : '');
+        saveAlbumBtn.textContent = '保存失败，点击重试';
+        status.textContent = '保存失败，请重试' + detail + '。';
+      }
     }
   });
 

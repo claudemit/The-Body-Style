@@ -1642,20 +1642,33 @@ const filmPresets = {
   cinestill:{grain:56, bloom:72, contrast:0.98, lift:0.068, whitePt:0.955, rolloff:0.24, sat:0.86, wb:[8,-12],  sh:[6,1,-6],    hi:[20,7,-16],  greenDesat:0.42, greenShift:[10,-8], chrome:0.30, soft:0.16, halation:0.65, vig:0.36, gScale:1.18, tint:[1.00,0.68,0.36]}
 };
 const selectedFilm = () => document.querySelector('input[name="film"]:checked')?.value || 'none';
-let processedPhoto = null, previewSource = null, photoFrame = 0;
+let processedPhoto = null, previewSource = null, exportSource = null, photoFrame = 0;
+
+function safePhotoDims(w, h, maxEdge, maxPixels) {
+  let s = 1;
+  const longest = Math.max(w, h);
+  if (longest > maxEdge) s = Math.min(s, maxEdge / longest);
+  if (w * h * s * s > maxPixels) s = Math.min(s, Math.sqrt(maxPixels / (w * h)));
+  return {w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s))};
+}
 
 function photoBase(exporting) {
-  if (exporting) return photo;
-  const maxDim = 1400;
-  const longest = Math.max(photo.naturalWidth, photo.naturalHeight);
-  if (longest <= maxDim) return photo;
-  if (previewSource?.image === photo) return previewSource.canvas;
-  const s = maxDim / longest;
+  const maxEdge = exporting ? 3072 : 1400;
+  const maxPixels = exporting ? 11000000 : 2000000;
+  const dims = safePhotoDims(photo.naturalWidth, photo.naturalHeight, maxEdge, maxPixels);
+  if (dims.w === photo.naturalWidth && dims.h === photo.naturalHeight) return photo;
+  const slot = exporting ? exportSource : previewSource;
+  if (slot && slot.image === photo && slot.w === dims.w && slot.h === dims.h) return slot.canvas;
   const c = document.createElement('canvas');
-  c.width = Math.round(photo.naturalWidth * s);
-  c.height = Math.round(photo.naturalHeight * s);
-  c.getContext('2d').drawImage(photo, 0, 0, c.width, c.height);
-  previewSource = {image: photo, canvas: c};
+  c.width = dims.w;
+  c.height = dims.h;
+  const cg = c.getContext('2d');
+  cg.imageSmoothingEnabled = true;
+  cg.imageSmoothingQuality = 'high';
+  cg.drawImage(photo, 0, 0, dims.w, dims.h);
+  const entry = {image: photo, w: dims.w, h: dims.h, canvas: c};
+  if (exporting) exportSource = entry;
+  else previewSource = entry;
   return c;
 }
 
@@ -1878,8 +1891,11 @@ for (const radio of document.querySelectorAll('input[name="film"]')) {
 }
 function draw(exporting=false) {
   if (photo) {
-    if (canvas.width !== photo.naturalWidth || canvas.height !== photo.naturalHeight) {
-      canvas.width = photo.naturalWidth; canvas.height = photo.naturalHeight;
+    const pDims = exporting
+      ? safePhotoDims(photo.naturalWidth, photo.naturalHeight, 3072, 11000000)
+      : safePhotoDims(photo.naturalWidth, photo.naturalHeight, 1600, 2600000);
+    if (canvas.width !== pDims.w || canvas.height !== pDims.h) {
+      canvas.width = pDims.w; canvas.height = pDims.h;
     }
     ctx.clearRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(adjustedPhoto(exporting),0,0,canvas.width,canvas.height);
@@ -1944,6 +1960,7 @@ $('photo').addEventListener('change',async e => {
     photo = image;
     processedPhoto = null;
     previewSource = null;
+    exportSource = null;
     pendingAutoFit = true;
     $('uploadBtn').classList.remove('primary');
     save.classList.add('primary');
@@ -2098,8 +2115,14 @@ $('exportSheet').addEventListener('close',()=>{
 save.onclick = () => {
   try {
     const out = document.createElement('canvas');
-    out.width = photo ? photo.naturalWidth : 900;
-    out.height = photo ? photo.naturalHeight : 700;
+    if (photo) {
+      const outDims = safePhotoDims(photo.naturalWidth, photo.naturalHeight, 3072, 11000000);
+      out.width = outDims.w;
+      out.height = outDims.h;
+    } else {
+      out.width = 900;
+      out.height = 700;
+    }
     const og = out.getContext('2d');
     og.imageSmoothingEnabled = true;
     og.imageSmoothingQuality = 'high';
@@ -2121,13 +2144,17 @@ save.onclick = () => {
       else og.drawImage(layer, -box.w / 2, -box.h / 2, box.w, box.h);
       og.restore();
     }
+    const mime = photo ? 'image/jpeg' : 'image/png';
+    const quality = photo ? 0.92 : undefined;
+    $('downloadImage').download = photo ? 'rhinestone-lettering.jpg' : 'rhinestone-lettering.png';
     out.toBlob(blob => {
+      out.width = 0; out.height = 0;
       if (!blob) { status.textContent = '导出失败，请尝试分辨率较小的图片。'; return; }
       const url = URL.createObjectURL(blob);
       $('exportImage').src = url;
       $('downloadImage').href = url;
       $('exportSheet').showModal();
-    }, 'image/png');
+    }, mime, quality);
   } catch {
     status.textContent = '导出失败，请尝试分辨率较小的图片。';
   }
