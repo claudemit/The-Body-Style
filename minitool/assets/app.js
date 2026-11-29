@@ -554,35 +554,40 @@
     var shX = Math.cos(shAng) * 0.44 * rr;
     var shY = Math.sin(shAng) * 0.44 * rr;
 
+    // Clip crystal body to exact 16-sided cut-girdle polygon (matches 2C outer girdle G[0..15] & rim contour)
     c.beginPath();
-    c.arc(0, 0, Rg, 0, TAU);
+    for (j = 0; j < 16; j++) {
+      var agClip = angle + j * TAU / 16;
+      var gxClip = Math.cos(agClip) * Rg, gyClip = Math.sin(agClip) * Rg;
+      if (j) c.lineTo(gxClip, gyClip); else c.moveTo(gxClip, gyClip);
+    }
+    c.closePath();
     c.clip();
 
     // Always render the single white-crystal optical base, then apply PS Multiply tint on RGB only
     var basePal = palettes.clear;
     var tintStop = isClear ? null : pal.stops[2];
 
-    // 2A. Crystal dome (single white-crystal algorithm)
+    // 2A. Crystal dome (single white-crystal algorithm; kept sculpted even at small sizes so tiny stones don't turn into flat dots)
     var dome = c.createRadialGradient(lx, ly, rr * 0.04, -lx * 0.30, -ly * 0.30, rr * 1.06);
-    var midA = 0.78 + 0.14 * (1 - volAmt);
-    var shWinA = 0.34 + 0.18 * (1 - volAmt);
+    var midA = 0.74 + 0.08 * (1 - volAmt);
+    var shWinA = 0.32 + 0.12 * (1 - volAmt);
     dome.addColorStop(0.00, 'rgba(255,255,255,1)');
     dome.addColorStop(0.38, sampleCrystalAlpha(basePal, Math.min(0.98, 0.88 + bias * 0.16), midA));
     dome.addColorStop(0.72, sampleCrystalAlpha(basePal, Math.min(0.72, 0.46 + bias * 0.16), shWinA));
-    dome.addColorStop(1.00, sampleCrystalAlpha(basePal, 0.14, 0.32 + 0.18 * volAmt));
+    dome.addColorStop(1.00, sampleCrystalAlpha(basePal, 0.14, 0.34 + 0.16 * volAmt));
     c.fillStyle = dome;
     c.fillRect(-rr * 1.05, -rr * 1.05, rr * 2.1, rr * 2.1);
 
-    // Small-scale white-edge suppression (0 when small/zoomed-out -> zero white border; 1 when enlarged -> full original rim/caustic)
+    // Small-scale white-edge suppression (0 when small/zoomed-out -> zero white border; 1 when enlarged -> segmented 16-gon facet contour)
     var rimAmt = smoothstep(0.15, 0.85, lod);
 
-    // 2B. Opposite-rim internal caustic bounce (pulled inward & softened when small to avoid outer white edge)
-    var bOff = 0.68 + 0.36 * rimAmt;
-    var bRad = rr * (0.42 + 0.14 * rimAmt);
-    var bx0 = -lx * bOff, by0 = -ly * bOff;
+    // 2B. Internal caustic bounce (kept strictly inside crystal body so shadow outer rim never shows a white sliver)
+    var bx0 = -lx * 0.64, by0 = -ly * 0.64;
+    var bRad = rr * 0.42;
     var bounce = c.createRadialGradient(bx0, by0, 0, bx0, by0, bRad);
-    bounce.addColorStop(0, sampleCrystalAlpha(basePal, Math.min(1, 0.90 + bias * 0.18), 0.15 + 0.27 * rimAmt, vIdx % 3, 0.28));
-    bounce.addColorStop(0.52, sampleCrystalAlpha(basePal, Math.min(0.86, 0.64 + bias * 0.16), 0.06 + 0.12 * rimAmt, -1, 0.42));
+    bounce.addColorStop(0, sampleCrystalAlpha(basePal, Math.min(1, 0.88 + bias * 0.16), 0.14 + 0.12 * rimAmt, vIdx % 3, 0.26));
+    bounce.addColorStop(0.55, sampleCrystalAlpha(basePal, Math.min(0.82, 0.60 + bias * 0.14), 0.06 + 0.06 * rimAmt, -1, 0.36));
     bounce.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = bounce;
     c.beginPath(); c.arc(bx0, by0, bRad, 0, TAU); c.fill();
@@ -703,20 +708,20 @@
       }
     }
 
-    // 2D. Faceted 3D shadow volume (identical white-crystal geometry)
+    // 2D. Faceted 3D shadow volume (kept readable even at smallest sizes so tiny stones show faceted shadow contours)
     var fSteps = 4;
     var halfSpan = shSpan * 0.54;
     var coreHalf = shSpan * (0.20 + shConc * 0.24);
     var apexShift = (0.14 - shConc * 0.24) * rr;
     var ax0 = Math.cos(shAng) * apexShift, ay0 = Math.sin(shAng) * apexShift;
-    var wrapA = shDepth * (0.08 + 0.26 * volAmt);
-    var coreA = shDepth * (0.12 + 0.42 * volAmt) * (0.76 + 0.38 * shConc);
+    var wrapA = shDepth * (0.26 + 0.14 * volAmt);
+    var coreA = shDepth * (0.34 + 0.24 * volAmt) * (0.76 + 0.38 * shConc);
 
     c.beginPath();
     c.moveTo(ax0, ay0);
     for (i = 0; i <= fSteps; i++) {
       var fa = shAng - halfSpan + (2 * halfSpan * i / fSteps);
-      c.lineTo(Math.cos(fa) * Rg, Math.sin(fa) * Rg);
+      c.lineTo(Math.cos(fa) * Rg * 1.08, Math.sin(fa) * Rg * 1.08);
     }
     c.closePath();
     c.fillStyle = 'rgba(34,38,44,' + (wrapA * 0.78).toFixed(3) + ')';
@@ -728,15 +733,15 @@
     c.moveTo(cx1, cy1);
     for (i = 0; i <= 3; i++) {
       var ca = shAng - coreHalf + (2 * coreHalf * i / 3);
-      c.lineTo(Math.cos(ca) * Rg, Math.sin(ca) * Rg);
+      c.lineTo(Math.cos(ca) * Rg * 1.08, Math.sin(ca) * Rg * 1.08);
     }
     c.closePath();
     c.fillStyle = 'rgba(24,28,34,' + (coreA * 0.78).toFixed(3) + ')';
     c.fill();
 
-    // 2E. Dazzling pure-white specular crown
-    var hx = lx * 0.90, hy = ly * 0.90;
-    var hRad = rr * (0.60 + 0.14 * (1 - volAmt) - lod * 0.10);
+    // 2E. Dazzling pure-white specular crown (tightened slightly on tiny stones so shadow facets remain crisp)
+    var hx = lx * 0.94, hy = ly * 0.94;
+    var hRad = rr * (0.55 + 0.05 * (1 - volAmt) - lod * 0.10);
     var spec = c.createRadialGradient(hx, hy, rr * 0.03, hx * 0.78, hy * 0.78, hRad);
     var peakAlpha = Math.max(0.88, Math.min(1.0, 0.96 + bias * 0.32));
     spec.addColorStop(0.00, 'rgba(255,255,255,' + peakAlpha.toFixed(3) + ')');
@@ -790,28 +795,71 @@
 
     c.restore();
 
+    // Optical macro softness when enlarged toward max size (reduces harsh digital polygon edges)
+    var macroBlur = smoothstep(0.30, 1.0, lod) * Math.min(2.2, rr * 0.055);
     if (buf) {
-      g.drawImage(buf.canvas, -half, -half);
+      if (macroBlur > 0.12 && 'filter' in g) {
+        g.save();
+        g.filter = 'blur(' + macroBlur.toFixed(2) + 'px)';
+        g.drawImage(buf.canvas, -half, -half);
+        g.restore();
+      } else {
+        g.drawImage(buf.canvas, -half, -half);
+      }
     }
 
-    // 3. White specular rim ONLY on ~20% of stones (hasRim) when enlarged; completely suppressed when small
+    // 3. Segmented 16-gon facet contour highlight matching exact outer girdle G[0..15]
     if (hasRim && rimAmt > 0.02) {
-      var rimGrad = g.createLinearGradient(lx * 2, ly * 2, -lx * 2, -ly * 2);
-      rimGrad.addColorStop(0, isClear ? ('rgba(255,255,255,' + (0.82 * rimAmt).toFixed(3) + ')') : sampleCrystalAlpha(pal, 0.96, 0.72 * rimAmt));
-      rimGrad.addColorStop(0.45, 'rgba(255,255,255,' + (0.12 * rimAmt).toFixed(3) + ')');
-      rimGrad.addColorStop(1, 'rgba(18,20,26,' + (0.12 + 0.20 * volAmt).toFixed(3) + ')');
-      g.strokeStyle = rimGrad;
-      g.lineWidth = Math.max(0.45, rr * 0.082);
+      var Rrim = rr * 0.992;
+      var baseLw = Math.max(0.42, rr * 0.062);
+      g.save();
+      if (macroBlur > 0.20 && 'filter' in g) g.filter = 'blur(' + (macroBlur * 0.50).toFixed(2) + 'px)';
+      g.lineCap = 'butt';
+      for (j = 0; j < 16; j++) {
+        var a0 = angle + j * TAU / 16;
+        var a1 = angle + ((j + 1) % 16) * TAU / 16;
+        var midA = angle + (j + 0.5) * TAU / 16;
+        var dot = Math.cos(midA - lightAng);
+        var segVar = ((j * 7 + vIdx * 5 + 3) % 11) / 10;
+        var alt = (j % 2 === 0) ? 1.0 : 0.72;
+        if (dot > 0.08) {
+          if (segVar < 0.18 && dot < 0.78) continue;
+          var edgeA = Math.pow(dot, 1.25) * (0.36 + 0.64 * segVar) * alt * rimAmt;
+          g.lineWidth = baseLw * (0.55 + 0.75 * segVar);
+          g.strokeStyle = isClear
+            ? ('rgba(255,255,255,' + (0.84 * edgeA).toFixed(3) + ')')
+            : sampleCrystalAlpha(pal, 0.96, 0.72 * edgeA);
+        } else if (dot < -0.18) {
+          var shEdgeA = (-dot - 0.18) / 0.82 * (0.10 + 0.18 * volAmt) * rimAmt;
+          g.lineWidth = baseLw * 0.75;
+          g.strokeStyle = 'rgba(18,20,26,' + shEdgeA.toFixed(3) + ')';
+        } else {
+          continue;
+        }
+        g.beginPath();
+        g.moveTo(Math.cos(a0) * Rrim, Math.sin(a0) * Rrim);
+        g.lineTo(Math.cos(a1) * Rrim, Math.sin(a1) * Rrim);
+        g.stroke();
+      }
+      g.restore();
+    } else if (volAmt > 0.25 && rimAmt > 0.15) {
+      var Rrim2 = rr * 0.992;
+      g.save();
+      if (macroBlur > 0.20 && 'filter' in g) g.filter = 'blur(' + (macroBlur * 0.50).toFixed(2) + 'px)';
+      g.strokeStyle = 'rgba(18,20,26,' + (0.16 * volAmt * rimAmt).toFixed(3) + ')';
+      g.lineWidth = Math.max(0.38, rr * 0.055);
       g.beginPath();
-      g.arc(0, 0, rr * 0.975, 0, TAU);
+      for (j = 0; j < 16; j++) {
+        var midA2 = angle + (j + 0.5) * TAU / 16;
+        if (Math.cos(midA2 - shAng) > 0.32) {
+          var b0 = angle + j * TAU / 16;
+          var b1 = angle + ((j + 1) % 16) * TAU / 16;
+          g.moveTo(Math.cos(b0) * Rrim2, Math.sin(b0) * Rrim2);
+          g.lineTo(Math.cos(b1) * Rrim2, Math.sin(b1) * Rrim2);
+        }
+      }
       g.stroke();
-    } else if (volAmt > 0.25) {
-      // Subtle shadow-side definition only, zero white outline
-      g.strokeStyle = 'rgba(18,20,26,' + (0.18 * volAmt).toFixed(3) + ')';
-      g.lineWidth = Math.max(0.40, rr * 0.065);
-      g.beginPath();
-      g.arc(0, 0, rr * 0.975, shAng - 0.85, shAng + 0.85);
-      g.stroke();
+      g.restore();
     }
 
     // 4. Sparkling diamond bloom on glint stones
@@ -1118,55 +1166,84 @@
           var vo = envSample.vOpt;
           var shA = vo.shAng, shC = vo.shConc, shSp = vo.shSpan;
           var lift = (vo.shLift === undefined ? 0.07 : vo.shLift) * (isClear ? 255 : 110); // ~7% clear, ~3% colored
-          var R0 = destR * 0.98;
+          // Exact stone radius including per-variant vo.scale so shadow covers all the way to the 16-gon outer edge
+          var R0 = destR * (vo.scale || 1) * 1.005;
           var halfSp = shSp * 0.54;
           var coreH = shSp * (0.20 + shC * 0.24);
           var apex1 = (0.14 - shC * 0.24) * R0;
           var ax1 = cx0 + envSample.bDx * apex1, ay1 = cy0 + envSample.bDy * apex1;
+          var softEdge = smoothstep(0.30, 1.0, lod);
 
-          // 1. Outer shadow-side facet wedge: lifted ~7% above dark backdrops (random per stone via shLift)
+          // Clip shadow wedges to the exact same 16-gon polygon rotated by vo.angle
+          targetCtx.save();
+          targetCtx.beginPath();
+          for (var pj = 0; pj < 16; pj++) {
+            var pag = vo.angle + pj * TAU / 16;
+            var px0 = cx0 + Math.cos(pag) * R0, py0 = cy0 + Math.sin(pag) * R0;
+            if (pj) targetCtx.lineTo(px0, py0); else targetCtx.moveTo(px0, py0);
+          }
+          targetCtx.closePath();
+          targetCtx.clip();
+
+          // 1. Outer shadow-side facet wedge: readable even on smallest stones
           var wR = Math.max(0, Math.min(255, Math.max(cr0 * 0.72 + lift * 0.65, er + lift * 1.05) | 0));
           var wG = Math.max(0, Math.min(255, Math.max(cg0 * 0.72 + lift * 0.65, eg + lift * 1.05) | 0));
           var wB = Math.max(0, Math.min(255, Math.max(cb0 * 0.72 + lift * 0.65, eb + lift * 1.05) | 0));
-          var wAlpha = (0.22 + 0.34 * volAmt) * alphaScale;
-          targetCtx.fillStyle = 'rgba(' + wR + ',' + wG + ',' + wB + ',' + wAlpha.toFixed(3) + ')';
+          var wAlpha = (0.32 + 0.24 * volAmt) * alphaScale;
+          if (softEdge > 0.05) {
+            var wg = targetCtx.createLinearGradient(ax1, ay1, cx0 + envSample.bDx * R0, cy0 + envSample.bDy * R0);
+            wg.addColorStop(0.00, 'rgba(' + wR + ',' + wG + ',' + wB + ',' + (wAlpha * (1 - 0.55 * softEdge)).toFixed(3) + ')');
+            wg.addColorStop(0.28, 'rgba(' + wR + ',' + wG + ',' + wB + ',' + wAlpha.toFixed(3) + ')');
+            wg.addColorStop(1.00, 'rgba(' + wR + ',' + wG + ',' + wB + ',' + wAlpha.toFixed(3) + ')');
+            targetCtx.fillStyle = wg;
+          } else {
+            targetCtx.fillStyle = 'rgba(' + wR + ',' + wG + ',' + wB + ',' + wAlpha.toFixed(3) + ')';
+          }
           targetCtx.beginPath();
           targetCtx.moveTo(ax1, ay1);
           for (var fi = 0; fi <= 4; fi++) {
             var fa = shA - halfSp + (2 * halfSp * fi / 4);
-            targetCtx.lineTo(cx0 + Math.cos(fa) * R0, cy0 + Math.sin(fa) * R0);
+            targetCtx.lineTo(cx0 + Math.cos(fa) * R0 * 1.12, cy0 + Math.sin(fa) * R0 * 1.12);
           }
           targetCtx.closePath();
           targetCtx.fill();
 
-          // 2. Concentrated shadow-core facet wedges (variable 42%..78% per stone): ~6-7% above dark bg
+          // 2. Concentrated shadow-core facet wedges (variable 42%..78% per stone)
           var apex2 = (0.22 - shC * 0.22) * R0;
           var ax2 = cx0 + envSample.bDx * apex2, ay2 = cy0 + envSample.bDy * apex2;
           var kR = Math.max(0, Math.min(255, Math.max(cr0 * 0.54 + lift * 0.45, er + lift * 0.85) | 0));
           var kG = Math.max(0, Math.min(255, Math.max(cg0 * 0.54 + lift * 0.45, eg + lift * 0.85) | 0));
           var kB = Math.max(0, Math.min(255, Math.max(cb0 * 0.54 + lift * 0.45, eb + lift * 0.85) | 0));
-          var kAlpha = (0.28 + 0.48 * volAmt) * (0.78 + 0.36 * shC) * alphaScale;
-          targetCtx.fillStyle = 'rgba(' + kR + ',' + kG + ',' + kB + ',' + kAlpha.toFixed(3) + ')';
+          var kAlpha = (0.42 + 0.34 * volAmt) * (0.78 + 0.36 * shC) * alphaScale;
+          if (softEdge > 0.05) {
+            var kg = targetCtx.createLinearGradient(ax2, ay2, cx0 + envSample.bDx * R0, cy0 + envSample.bDy * R0);
+            kg.addColorStop(0.00, 'rgba(' + kR + ',' + kG + ',' + kB + ',' + (kAlpha * (1 - 0.50 * softEdge)).toFixed(3) + ')');
+            kg.addColorStop(0.28, 'rgba(' + kR + ',' + kG + ',' + kB + ',' + kAlpha.toFixed(3) + ')');
+            kg.addColorStop(1.00, 'rgba(' + kR + ',' + kG + ',' + kB + ',' + kAlpha.toFixed(3) + ')');
+            targetCtx.fillStyle = kg;
+          } else {
+            targetCtx.fillStyle = 'rgba(' + kR + ',' + kG + ',' + kB + ',' + kAlpha.toFixed(3) + ')';
+          }
           targetCtx.beginPath();
           targetCtx.moveTo(ax2, ay2);
           for (var ci = 0; ci <= 3; ci++) {
             var ca = shA - coreH + (2 * coreH * ci / 3);
-            targetCtx.lineTo(cx0 + Math.cos(ca) * R0, cy0 + Math.sin(ca) * R0);
+            targetCtx.lineTo(cx0 + Math.cos(ca) * R0 * 1.12, cy0 + Math.sin(ca) * R0 * 1.12);
           }
           targetCtx.closePath();
           targetCtx.fill();
 
-          // 3. Lower-girdle lifted local color bounce wedge (pulled inward on small stones to avoid pale outer edge)
+          // 3. Lower-girdle lifted local color bounce wedge (kept well inside shadow edge)
           var rimAmt = smoothstep(0.15, 0.85, lod);
-          var bLift = 0.60 + 0.55 * rimAmt;
+          var bLift = 0.52 + 0.38 * rimAmt;
           var bR = Math.min(255, (cr0 + lift * bLift) | 0);
           var bG = Math.min(255, (cg0 + lift * bLift) | 0);
           var bB = Math.min(255, (cb0 + lift * bLift) | 0);
-          var bA = ((0.16 + 0.06 * rimAmt) + (0.18 + 0.06 * rimAmt) * envSample.luma) * (0.45 + 0.55 * volAmt) * alphaScale;
+          var bA = ((0.14 + 0.05 * rimAmt) + (0.16 + 0.05 * rimAmt) * envSample.luma) * (0.45 + 0.55 * volAmt) * alphaScale;
           targetCtx.fillStyle = 'rgba(' + bR + ',' + bG + ',' + bB + ',' + bA.toFixed(3) + ')';
           targetCtx.beginPath();
-          var ba0 = shA - halfSp * 0.72, ba1 = shA + halfSp * 0.72;
-          var Rb = R0 * (0.86 + 0.14 * rimAmt);
+          var ba0 = shA - halfSp * 0.68, ba1 = shA + halfSp * 0.68;
+          var Rb = R0 * (0.84 + 0.08 * rimAmt);
           targetCtx.moveTo(cx0 + Math.cos(ba0) * Rb * 0.54, cy0 + Math.sin(ba0) * Rb * 0.54);
           targetCtx.lineTo(cx0 + Math.cos(ba0) * Rb, cy0 + Math.sin(ba0) * Rb);
           targetCtx.lineTo(cx0 + Math.cos(shA) * Rb, cy0 + Math.sin(shA) * Rb);
@@ -1174,6 +1251,7 @@
           targetCtx.lineTo(cx0 + Math.cos(ba1) * Rb * 0.54, cy0 + Math.sin(ba1) * Rb * 0.54);
           targetCtx.closePath();
           targetCtx.fill();
+          targetCtx.restore();
         }
       }
     });
