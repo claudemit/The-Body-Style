@@ -30,36 +30,77 @@ body {
   -webkit-touch-callout: none;
 }
 
+:root {
+  --xhs-cap-top: 0px;
+  --xhs-cap-height: 40px;
+  --xhs-cap-right: 0px;
+}
+
+html.mini-tool-host {
+  --xhs-cap-top: var(--safe-area-inset-top, env(safe-area-inset-top, 44px));
+  --xhs-cap-height: 36px;
+  --xhs-cap-right: 100px;
+}
+
 main {
   max-width: 1050px;
   margin: 0 auto;
-  padding: 28px 20px;
-  padding-top: calc(28px + var(--xhs-top-inset, var(--safe-area-inset-top, env(safe-area-inset-top, 0px))));
+  padding: 24px 20px;
   padding-bottom: calc(28px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-gap: 20px;
+  gap: 20px;
+  align-items: start;
 }
 
-header {
+.workspace-top {
+  min-width: 0;
+  display: grid;
+  grid-gap: 14px;
+  gap: 14px;
+}
+
+header.topbar {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin: 0;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1;
 }
 
 h1 {
   margin: 0;
   font-family: OldLondon, Georgia, serif;
   font-weight: 400;
-  font-size: 34px;
-  line-height: 1.2;
-  text-align: center;
+  font-size: 32px;
+  line-height: 1.15;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.editor {
+.command-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  grid-gap: 20px;
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: 1fr 1fr;
+  grid-gap: 8px;
+  gap: 8px;
+  flex: none;
+  width: 240px;
+}
+
+.command-bar .upload,
+.command-bar button {
+  min-height: 38px;
+  padding: 7px 12px;
+  font-size: 14px;
 }
 
 .stage {
@@ -71,6 +112,15 @@ h1 {
   overflow: hidden;
   min-height: 280px;
   padding: 12px;
+  width: 100%;
+}
+
+.stage.is-portrait {
+  height: 65vh;
+  width: calc(65vh * 0.75);
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 8px;
 }
 
 canvas {
@@ -84,6 +134,13 @@ canvas {
   cursor: grab;
 }
 
+.stage.is-portrait canvas {
+  height: 100%;
+  width: auto;
+  max-height: 100%;
+  max-width: 100%;
+}
+
 canvas:active {
   cursor: grabbing;
 }
@@ -95,6 +152,16 @@ aside {
   display: grid;
   grid-gap: 16px;
   gap: 16px;
+}
+
+.tool-panel {
+  display: grid;
+  grid-gap: 16px;
+  gap: 16px;
+}
+
+.tool-dock {
+  display: none;
 }
 
 label, .field {
@@ -482,6 +549,11 @@ output {
   gap: 8px;
 }
 
+.pair[hidden],
+.field[hidden] {
+  display: none;
+}
+
 .pair > label > span {
   font-size: 14px;
   white-space: nowrap;
@@ -538,44 +610,138 @@ footer {
 
 @media (max-width: 700px) {
   main {
-    padding: 12px 12px 18px;
-    padding-top: calc(12px + var(--xhs-top-inset, var(--safe-area-inset-top, env(safe-area-inset-top, 0px))));
-    padding-bottom: calc(18px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    display: block;
+    padding: 0 12px 68px;
+    padding-bottom: calc(68px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   }
 
-  header {
-    margin-bottom: 12px;
+  .workspace-top {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: #f8f1f5;
+    padding-top: var(--xhs-cap-top, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+    padding-bottom: 10px;
+    grid-gap: 8px;
+    gap: 8px;
   }
 
-  .editor {
+  header.topbar {
+    display: grid;
     grid-template-columns: 1fr;
-    grid-gap: 12px;
-    gap: 12px;
-    min-width: 0;
+    grid-gap: 8px;
+    gap: 8px;
+  }
+
+  .brand-row {
+    min-height: var(--xhs-cap-height, 36px);
+    padding-right: var(--xhs-cap-right, 0px);
+    justify-content: flex-start;
+  }
+
+  h1 {
+    font-size: 26px;
+    line-height: 1.1;
+  }
+
+  .command-bar {
+    width: 100%;
+  }
+
+  .command-bar .upload,
+  .command-bar button {
+    min-height: 38px;
+    padding: 6px 10px;
   }
 
   .stage {
-    position: sticky;
-    top: var(--xhs-top-inset, var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
-    z-index: 2;
+    position: static;
     min-height: 0;
     padding: 6px;
     border-radius: 14px;
   }
 
   .stage canvas {
-    max-height: 35vh;
-    max-height: 35svh;
+    max-height: 34vh;
+    max-height: 34svh;
+  }
+
+  .stage.is-portrait {
+    width: 100%;
+    height: calc((100vw - 24px) * 4 / 3);
+    max-width: 100%;
+    padding: 6px;
+  }
+
+  .stage.is-portrait canvas {
+    height: 100%;
+    width: auto;
+    max-height: 100%;
+    max-width: 100%;
   }
 
   aside {
     min-width: 0;
     grid-gap: 13px;
     gap: 13px;
+    padding: 15px;
+    border-radius: 18px;
+  }
+
+  .tool-panel {
+    display: none;
+    grid-gap: 13px;
+    gap: 13px;
+  }
+
+  body[data-tool="text"] .panel-text,
+  body[data-tool="photo"] .panel-photo {
+    display: grid;
+  }
+
+  .tool-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    background: #ffffff;
+    border-top: 1px solid #e6d7e0;
+    padding-bottom: calc(6px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+
+  .tool-dock button {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 6px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #69545f;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .tool-dock button + button {
+    border-left: 1px solid #f0e4eb;
+  }
+
+  .tool-dock button.on {
+    color: #842657;
+    font-weight: 600;
+    box-shadow: inset 0 2px 0 #842657;
+    background: #fcf6f9;
   }
 
   button, select, .upload, .chip {
     min-height: 44px;
+  }
+
+  .command-bar .upload,
+  .command-bar button {
+    min-height: 38px;
   }
 
   button.mini {
@@ -592,7 +758,7 @@ footer {
 }
 
 @media (max-height: 500px) {
-  .stage {
+  .workspace-top {
     position: static;
   }
 }

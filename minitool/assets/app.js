@@ -43,28 +43,87 @@
       return 0;
     }
   }
+  function isVisibleRect(rect) {
+    return rect && Number.isFinite(rect.left) && Number.isFinite(rect.right) &&
+      Number.isFinite(rect.top) && Number.isFinite(rect.bottom) &&
+      rect.width > 0 && rect.height > 0 && rect.right > rect.left && rect.bottom > rect.top;
+  }
+  function applyWindowInfo(info, version) {
+    if (!info || !Number.isFinite(info.windowWidth) || info.windowWidth <= 0) return;
+    var root = document.documentElement;
+    var safe = info.safeArea || {};
+    var safeTop = Number.isFinite(safe.top) ? Math.max(0, safe.top) : 0;
+    if (Number.isFinite(safe.top)) {
+      root.style.setProperty('--safe-area-inset-top', safeTop + 'px');
+    }
+    if (Number.isFinite(info.windowHeight) && Number.isFinite(safe.bottom) && safe.bottom > 0) {
+      root.style.setProperty('--safe-area-inset-bottom', Math.max(0, info.windowHeight - safe.bottom) + 'px');
+    }
+    var menu = info.menuButtons || {};
+    var buttons = (version >= 9550 && isVisibleRect(menu.capsule))
+      ? [menu.capsule]
+      : [menu.capsule, menu.share, menu.me, menu.back].filter(isVisibleRect);
+    if (buttons.length) {
+      var top = buttons.reduce(function (min, r) { return Math.min(min, r.top); }, buttons[0].top);
+      var bottom = buttons.reduce(function (max, r) { return Math.max(max, r.bottom); }, safeTop);
+      var capTop = Math.max(safeTop, Math.floor(top));
+      var capHeight = Math.max(32, Math.ceil(bottom - capTop));
+      var center = info.windowWidth / 2;
+      var rightReserve = buttons.reduce(function (max, r) {
+        return r.left >= center ? Math.max(max, Math.ceil(info.windowWidth - r.left) + 12) : max;
+      }, 0);
+      root.style.setProperty('--xhs-cap-top', capTop + 'px');
+      root.style.setProperty('--xhs-cap-height', capHeight + 'px');
+      if (rightReserve > 0) root.style.setProperty('--xhs-cap-right', rightReserve + 'px');
+      root.style.setProperty('--xhs-top-inset', (Math.ceil(bottom) + 6) + 'px');
+    } else if (safeTop > 0) {
+      root.style.setProperty('--xhs-cap-top', safeTop + 'px');
+    }
+  }
   async function applyCapsuleSafeArea() {
-    var mt = window.xhs && window.xhs.miniTool;
-    if (!mt || typeof mt.getWindowInfo !== 'function') return;
+    var xhs = window.xhs;
+    var mt = xhs && xhs.miniTool;
+    if (!mt) return;
+    document.documentElement.classList.add('mini-tool-host');
+    var syncVer = readBuildVersion(xhs.launchOptions);
+    if (syncVer >= 9490 && xhs.launchOptions && xhs.launchOptions.miniToolEnv && xhs.launchOptions.miniToolEnv.windowInfo) {
+      applyWindowInfo(xhs.launchOptions.miniToolEnv.windowInfo, syncVer);
+    }
+    if (typeof mt.getWindowInfo !== 'function') return;
     try {
       var ver = await getBuildVersion();
       if (ver && !isClientVersionAtLeast(ver, 9490)) return;
       var info = await mt.getWindowInfo();
-      if (!info) return;
-      var topInset = 0;
-      if (info.safeArea && typeof info.safeArea.top === 'number') {
-        topInset = Math.max(topInset, info.safeArea.top);
-      }
-      var cap = info.menuButtons && info.menuButtons.capsule;
-      if (cap && typeof cap.bottom === 'number' && cap.height > 0) {
-        topInset = Math.max(topInset, Math.ceil(cap.bottom) + 6);
-      }
-      if (topInset > 0) {
-        document.documentElement.style.setProperty('--xhs-top-inset', topInset + 'px');
-      }
+      if (info) applyWindowInfo(info, ver || syncVer || 9550);
     } catch (err) {
-      // Safe fallback to CSS --safe-area-inset-top / env()
+      // Safe fallback to CSS defaults
     }
+  }
+  window.addEventListener('pageshow', applyCapsuleSafeArea);
+  window.addEventListener('resize', applyCapsuleSafeArea);
+
+  var stageEl = $('stage');
+  function updateStageAspect() {
+    if (!stageEl) return;
+    var isPortrait = !!(photo && photo.naturalHeight > photo.naturalWidth);
+    stageEl.classList.toggle('is-portrait', isPortrait);
+  }
+
+  // Bottom mobile tool dock switching (文字 / 图片)
+  var dockBtns = document.querySelectorAll('.tool-dock [data-mobile-tool]');
+  function setActiveTool(tool) {
+    if (tool !== 'text' && tool !== 'photo') tool = 'text';
+    document.body.setAttribute('data-tool', tool);
+    for (var di = 0; di < dockBtns.length; di++) {
+      var on = dockBtns[di].getAttribute('data-mobile-tool') === tool;
+      dockBtns[di].classList.toggle('on', on);
+      dockBtns[di].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+  for (var db = 0; db < dockBtns.length; db++) {
+    dockBtns[db].addEventListener('click', function () {
+      setActiveTool(this.getAttribute('data-mobile-tool'));
+    });
   }
 
   var canvas = $('preview');
@@ -348,7 +407,7 @@
   var layer = null;
   var stoneLayout = null;
   var solidLayout = null;
-  var center = [0.5, 0.46];
+  var center = [0.5, 0.5];
   var fontSize = 39;
   var SIZE_MIN = 15, SIZE_MAX = 85;
   var turns = 0;
@@ -2014,13 +2073,12 @@
     } else if (colorMode === 'amber') {
       targetCtx.fillStyle = '#f4b556';
     } else if (colorMode === 'rainbow') {
-      var rg = targetCtx.createLinearGradient(layout.pad, layout.pad, layout.w - layout.pad, layout.h - layout.pad);
-      rg.addColorStop(0, '#ff6b9d');
-      rg.addColorStop(0.22, '#ffb35c');
-      rg.addColorStop(0.45, '#f4ec6a');
-      rg.addColorStop(0.68, '#6ce6a6');
-      rg.addColorStop(0.86, '#6cb8ff');
-      rg.addColorStop(1, '#c580ff');
+      var rg = targetCtx.createLinearGradient(layout.pad, layout.h - layout.pad, layout.w - layout.pad, layout.pad);
+      rg.addColorStop(0, '#5a28b0');
+      rg.addColorStop(0.28, '#c51e84');
+      rg.addColorStop(0.56, '#ea4c54');
+      rg.addColorStop(0.80, '#f57e32');
+      rg.addColorStop(1, '#fde158');
       targetCtx.fillStyle = rg;
     } else {
       targetCtx.fillStyle = '#fbf7eb';
@@ -2113,7 +2171,7 @@
     g.font = fontCfg.css;
     var chars = Array.from(line);
     var xs = [], bounds = [];
-    var minX = Infinity, maxX = -Infinity, curX = 0;
+    var minX = Infinity, maxX = -Infinity, maxAsc = 0, maxDesc = 0, curX = 0;
     for (var i = 0; i < chars.length; i++) {
       var c = chars[i];
       var cg = customGlyphs[c];
@@ -2122,6 +2180,8 @@
         bounds.push([cg.left, cg.right]);
         minX = Math.min(minX, curX - cg.left);
         maxX = Math.max(maxX, curX + cg.right);
+        maxAsc = Math.max(maxAsc, cg.ascent || 0);
+        maxDesc = Math.max(maxDesc, cg.descent || 0);
         curX += cg.advance + TRACK;
         continue;
       }
@@ -2133,12 +2193,14 @@
         bounds.push([met.left, met.right]);
         minX = Math.min(minX, curX - met.left);
         maxX = Math.max(maxX, curX + met.right);
+        maxAsc = Math.max(maxAsc, met.ascent || 0);
+        maxDesc = Math.max(maxDesc, met.descent || 0);
       }
       curX += met.width + TRACK;
     }
     var advance = Math.max(0, curX - (chars.length ? TRACK : 0));
-    if (!isFinite(minX)) return {chars: chars, xs: xs, bounds: bounds, left: 0, right: 0, width: 0, advance: advance};
-    return {chars: chars, xs: xs, bounds: bounds, left: minX, right: maxX, width: maxX - minX, advance: advance};
+    if (!isFinite(minX)) return {chars: chars, xs: xs, bounds: bounds, left: 0, right: 0, width: 0, ascent: 0, descent: 0, advance: advance};
+    return {chars: chars, xs: xs, bounds: bounds, left: minX, right: maxX, width: maxX - minX, ascent: maxAsc, descent: maxDesc, advance: advance};
   }
 
   function formatSignedPct(v) {
@@ -2230,9 +2292,18 @@
     var allStones = [];
     var solidItems = [];
 
+    var inkMinY = Infinity, inkMaxY = -Infinity;
+    for (var ri = 0; ri < infos.length; ri++) {
+      if (!infos[ri].width) continue;
+      var b0 = pad + font * 0.8 + ri * leading;
+      inkMinY = Math.min(inkMinY, b0 - infos[ri].ascent);
+      inkMaxY = Math.max(inkMaxY, b0 + infos[ri].descent);
+    }
+    var vShift = isFinite(inkMinY) ? (logicalH / 2 - (inkMinY + inkMaxY) / 2) : 0;
+
     for (var row = 0; row < infos.length; row++) {
       var rowInfo = infos[row];
-      var baseline = pad + font * 0.8 + row * leading;
+      var baseline = pad + font * 0.8 + row * leading + vShift;
       var startX = fitWidth
         ? (logicalW - rowInfo.width) / 2 - rowInfo.left
         : (logicalW - rowInfo.advance) / 2;
@@ -2288,8 +2359,10 @@
           var gx = ox + st[0], gy = oy + st[1], r = st[2];
           var hash = stoneHash(gx, gy, sIdx);
           var jx = ((hash & 31) / 31 - 0.5) * 0.26, jy = (((hash >>> 5) & 31) / 31 - 0.5) * 0.26;
-          var t = ((gx - pad) / spanX) * 0.82 + ((gy - pad) / spanY) * 0.26;
-          var hue = ((348 + t * 320) % 360 + 360) % 360;
+          var tx = Math.max(0, Math.min(1, (gx - pad) / spanX));
+          var ty = Math.max(0, Math.min(1, (gy - pad) / spanY));
+          var t = Math.max(0, Math.min(1, tx * 0.62 + (1 - ty) * 0.38));
+          var hue = ((264 + t * 146) % 360 + 360) % 360;
           allStones.push({gx: gx, gy: gy, r: r, jx: jx, jy: jy, hue: hue, hash: hash});
         }
         pg.drawImage(item.overlay, ox, oy);
@@ -2661,6 +2734,7 @@
       var image = await loadImageFromUrl(url);
       if (version !== uploadVersion) return;
       photo = image;
+      updateStageAspect();
       processedPhoto = null;
       previewSource = null;
       exportSource = null;
@@ -2725,7 +2799,15 @@
     var next = btn.getAttribute('data-mode') === 'original' ? 'stones' : 'original';
     btn.setAttribute('data-mode', next);
     btn.setAttribute('aria-pressed', next === 'original' ? 'true' : 'false');
-    btn.textContent = next === 'original' ? '原字' : '水钻';
+    var isOrig = next === 'original';
+    btn.textContent = isOrig ? '原字' : '水钻';
+    var gemCtrl = $('gemControls'), inspCtrl = $('inspectControls');
+    if (gemCtrl) gemCtrl.hidden = isOrig;
+    if (inspCtrl) inspCtrl.hidden = isOrig;
+    if (isOrig && $('inspectEnable').checked) {
+      $('inspectEnable').checked = false;
+      $('inspect').disabled = true;
+    }
     refreshViewMode();
   });
   $('inspectEnable').addEventListener('change', function () {

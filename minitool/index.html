@@ -7,39 +7,27 @@
   <title>The Body Style</title>
   <link rel="stylesheet" href="./assets/style.css">
 </head>
-<body>
+<body data-tool="text">
   <main>
-    <header>
-      <h1>The Body Style</h1>
-    </header>
-    <div class="editor">
-      <section class="stage">
-        <canvas id="preview" aria-label="合成预览，可拖动文字与缩放字号"></canvas>
-      </section>
-      <aside>
-        <div class="pair">
+    <div class="workspace-top">
+      <header class="topbar">
+        <div class="brand-row">
+          <h1>The Body Style</h1>
+        </div>
+        <div class="command-bar">
           <label class="upload primary" id="uploadBtn">上传图片<input type="file" id="photo" accept="image/*" aria-label="上传图片"></label>
           <button type="button" id="save" disabled>导出图片</button>
         </div>
-
-        <fieldset class="field film-group">
-          <legend>胶片预设</legend>
-          <div class="presets">
-            <label class="preset"><input type="radio" name="film" value="none" checked><span class="pill">原图</span></label>
-            <label class="preset"><input type="radio" name="film" value="instax"><span class="pill">夜闪</span></label>
-            <label class="preset"><input type="radio" name="film" value="polaroid"><span class="pill">拍立得600</span></label>
-            <label class="preset"><input type="radio" name="film" value="cinestill"><span class="pill">烛光800T</span></label>
-          </div>
-        </fieldset>
-
-        <div class="pair">
-          <label><span>曝光度 <output id="evValue">0.0 EV</output></span><input id="ev" type="range" min="-2" max="2" step="0.1" value="0" disabled></label>
-          <label><span>色调 <output id="hueValue">0°</output></span><input id="hue" type="range" min="-180" max="180" step="1" value="0" disabled></label>
-        </div>
-
+      </header>
+      <section class="stage" id="stage">
+        <canvas id="preview" aria-label="合成预览，可拖动文字与缩放字号"></canvas>
+      </section>
+    </div>
+    <aside>
+      <div class="tool-panel panel-text">
         <div class="field">
           <label for="words">文字</label>
-          <textarea id="words" rows="2" maxlength="100" spellcheck="false" autocapitalize="characters">The
+          <textarea id="words" rows="3" maxlength="100" spellcheck="false" autocapitalize="characters">The
 Body</textarea>
           <div class="cross-bar">
             <button type="button" class="cross-btn" id="insertCrossTall" title="Cross Bottony (✞)" aria-label="Cross Bottony">
@@ -94,23 +82,45 @@ Body</textarea>
           </div>
         </fieldset>
 
-        <div class="pair">
-          <label><span>钻石大小 <output id="diamValue">0%</output></span><input id="diam" type="range" min="-30" max="30" step="1" value="0"></label>
-          <label><span>钻距微调 <output id="pitchValue">1.20d</output></span><input id="pitch" type="range" min="1.0" max="1.5" step="0.01" value="1.2"></label>
+        <div class="pair" id="gemControls">
+          <label><span>钻石大小 <output id="diamValue">+12%</output></span><input id="diam" type="range" min="-15" max="30" step="1" value="12"></label>
+          <label><span>钻距微调 <output id="pitchValue">1.00d</output></span><input id="pitch" type="range" min="0.9" max="1.2" step="0.01" value="1.00"></label>
         </div>
 
-        <div class="field inspect-group">
+        <div class="field inspect-group" id="inspectControls">
           <label class="check inspect-check"><input id="inspectEnable" type="checkbox"><span>字形检查</span></label>
           <select id="inspect" aria-label="字形检查模式" disabled>
             <option value="paths" selected>排列路径</option>
             <option value="gaps">漏钻与越界</option>
           </select>
         </div>
+      </div>
 
-        <small id="status" role="status">正在准备画布…</small>
-      </aside>
-    </div>
+      <div class="tool-panel panel-photo">
+        <fieldset class="field film-group">
+          <legend>胶片预设</legend>
+          <div class="presets">
+            <label class="preset"><input type="radio" name="film" value="none" checked><span class="pill">原图</span></label>
+            <label class="preset"><input type="radio" name="film" value="instax"><span class="pill">夜闪</span></label>
+            <label class="preset"><input type="radio" name="film" value="polaroid"><span class="pill">拍立得600</span></label>
+            <label class="preset"><input type="radio" name="film" value="cinestill"><span class="pill">烛光800T</span></label>
+          </div>
+        </fieldset>
+
+        <div class="pair">
+          <label><span>曝光度 <output id="evValue">0.0 EV</output></span><input id="ev" type="range" min="-2" max="2" step="0.1" value="0" disabled></label>
+          <label><span>色调 <output id="hueValue">0°</output></span><input id="hue" type="range" min="-180" max="180" step="1" value="0" disabled></label>
+        </div>
+      </div>
+
+      <small id="status" role="status">正在准备画布…</small>
+    </aside>
   </main>
+
+  <nav class="tool-dock" aria-label="编辑功能分组">
+    <button type="button" data-mobile-tool="text" class="on" aria-pressed="true"><span>文字</span></button>
+    <button type="button" data-mobile-tool="photo" aria-pressed="false"><span>图片</span></button>
+  </nav>
 
   <div id="exportSheet" class="modal-mask" role="dialog" aria-modal="true" aria-label="导出预览" hidden>
     <div class="modal-card">
