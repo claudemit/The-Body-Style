@@ -108,10 +108,10 @@ h1 {
   align-items: center;
   justify-content: center;
   background: #292029;
-  border-radius: 22px;
+  border-radius: 0;
   overflow: hidden;
   min-height: 280px;
-  padding: 12px;
+  padding: 0;
   width: 100%;
 }
 
@@ -120,7 +120,7 @@ h1 {
   width: calc(65vh * 0.75);
   max-width: 100%;
   margin: 0 auto;
-  padding: 8px;
+  padding: 0;
 }
 
 canvas {
@@ -306,10 +306,10 @@ label.radio input {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  padding: 6px;
+  min-height: 36px;
+  padding: 4px 6px;
   border: 1.5px solid #ddcbd6;
-  border-radius: 11px;
+  border-radius: 10px;
   background: #ffffff;
   transition: border-color 0.15s, background 0.15s;
 }
@@ -657,8 +657,8 @@ footer {
   .stage {
     position: static;
     min-height: 0;
-    padding: 6px;
-    border-radius: 14px;
+    padding: 0;
+    border-radius: 0;
   }
 
   .stage canvas {
@@ -670,7 +670,7 @@ footer {
     width: 100%;
     height: calc((100vw - 24px) * 4 / 3);
     max-width: 100%;
-    padding: 6px;
+    padding: 0;
   }
 
   .stage.is-portrait canvas {
@@ -735,7 +735,7 @@ footer {
     background: #fcf6f9;
   }
 
-  button, select, .upload, .chip {
+  button, select, .upload {
     min-height: 44px;
   }
 

@@ -24,10 +24,10 @@
       </section>
     </div>
     <aside>
+      <small id="status" role="status">正在准备画布…</small>
       <div class="tool-panel panel-text">
         <div class="field">
-          <label for="words">文字</label>
-          <textarea id="words" rows="3" maxlength="100" spellcheck="false" autocapitalize="characters">The
+          <textarea id="words" rows="3" maxlength="100" spellcheck="false" autocapitalize="characters" aria-label="文字">The
 Body</textarea>
           <div class="cross-bar">
             <button type="button" class="cross-btn" id="insertCrossTall" title="Cross Bottony (✞)" aria-label="Cross Bottony">
@@ -71,8 +71,7 @@ Body</textarea>
           </div>
         </div>
 
-        <fieldset class="field color-group">
-          <legend>颜色</legend>
+        <fieldset class="field color-group" aria-label="颜色">
           <div class="radios">
             <label class="radio" title="水晶"><input type="radio" name="color" value="clear" aria-label="水晶" checked><span class="chip"><span class="swatch swatch-clear"></span></span></label>
             <label class="radio" title="冰蓝"><input type="radio" name="color" value="blue" aria-label="冰蓝"><span class="chip"><span class="swatch swatch-blue"></span></span></label>
@@ -112,8 +111,6 @@ Body</textarea>
           <label><span>色调 <output id="hueValue">0°</output></span><input id="hue" type="range" min="-180" max="180" step="1" value="0" disabled></label>
         </div>
       </div>
-
-      <small id="status" role="status">正在准备画布…</small>
     </aside>
   </main>
 

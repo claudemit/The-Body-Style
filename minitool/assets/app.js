@@ -2292,13 +2292,23 @@
     var allStones = [];
     var solidItems = [];
 
-    var inkMinY = Infinity, inkMaxY = -Infinity;
+    var inkMinY = Infinity, inkMaxY = -Infinity, sumCharW = 0, sumCharH = 0, nCharW = 0, nCharH = 0;
     for (var ri = 0; ri < infos.length; ri++) {
       if (!infos[ri].width) continue;
       var b0 = pad + font * 0.8 + ri * leading;
       inkMinY = Math.min(inkMinY, b0 - infos[ri].ascent);
       inkMaxY = Math.max(inkMaxY, b0 + infos[ri].descent);
+      sumCharH += (infos[ri].ascent + infos[ri].descent);
+      nCharH++;
+      for (var bi = 0; bi < infos[ri].bounds.length; bi++) {
+        var bb = infos[ri].bounds[bi];
+        if (bb) { sumCharW += (bb[0] + bb[1]); nCharW++; }
+      }
     }
+    mask.inkW = Math.max(1, maxWidth);
+    mask.inkH = isFinite(inkMinY) ? Math.max(1, inkMaxY - inkMinY) : Math.max(1, logicalH - pad * 2);
+    mask.charW = nCharW ? (sumCharW / nCharW) : 120;
+    mask.charH = nCharH ? (sumCharH / nCharH) : 176;
     var vShift = isFinite(inkMinY) ? (logicalH / 2 - (inkMinY + inkMaxY) / 2) : 0;
 
     for (var row = 0; row < infos.length; row++) {
@@ -2392,6 +2402,26 @@
     var bh = swap ? lw : lh;
     var scale = Math.min(w, h) * fontSize / 22000;
     return {x: center[0] * w, y: center[1] * h, w: lw * scale, h: lh * scale, bw: bw * scale, bh: bh * scale, scale: scale};
+  }
+
+  function clampCenterPx(cx, cy, w, h) {
+    if (w === undefined) w = canvas.width;
+    if (h === undefined) h = canvas.height;
+    var box = geometry(w, h);
+    if (!box || !w || !h) return [Math.max(0, Math.min(1, cx / (w || 1))), Math.max(0, Math.min(1, cy / (h || 1)))];
+    var swap = turns % 2 === 1;
+    var inkW = (swap ? (layer.inkH || box.h / box.scale) : (layer.inkW || box.w / box.scale)) * box.scale;
+    var inkH = (swap ? (layer.inkW || box.w / box.scale) : (layer.inkH || box.h / box.scale)) * box.scale;
+    var cw = (swap ? (layer.charH || 176) : (layer.charW || 120)) * box.scale;
+    var ch = (swap ? (layer.charW || 120) : (layer.charH || 176)) * box.scale;
+    var keepX = Math.min(inkW * 0.5, cw * 0.5);
+    var keepY = Math.min(inkH * 0.5, ch * 0.5);
+    var minCx = keepX - inkW * 0.5, maxCx = w - keepX + inkW * 0.5;
+    var minCy = keepY - inkH * 0.5, maxCy = h - keepY + inkH * 0.5;
+    return [
+      Math.max(minCx, Math.min(maxCx, cx)) / w,
+      Math.max(minCy, Math.min(maxCy, cy)) / h
+    ];
   }
 
   var filmPresets = {
@@ -2849,10 +2879,7 @@
   function moveDrag(id, clientX, clientY) {
     if (!drag || drag.id !== id) return;
     var pt = pointerCoords(clientX, clientY);
-    center = [
-      Math.max(0, Math.min(1, (pt[0] - drag.dx) / canvas.width)),
-      Math.max(0, Math.min(1, (pt[1] - drag.dy) / canvas.height))
-    ];
+    center = clampCenterPx(pt[0] - drag.dx, pt[1] - drag.dy);
     draw(false);
   }
 
