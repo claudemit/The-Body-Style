@@ -398,7 +398,7 @@
   var stoneLayout = null;
   var solidLayout = null;
   var center = [0.5, 0.5];
-  var fontSize = 24;
+  var fontSize = 21;
   var SIZE_MIN = 15, SIZE_MAX = 85;
   var turns = 0;
   var drag = null;
@@ -1153,15 +1153,9 @@
       var half = actualSize / 2;
       for (var k = 0; k < list.length; k++) {
         var s = list[k];
+        if (wave !== undefined && wave <= s.appearAt) continue;
         var cx0 = offsetX + (s.gx + s.jx) * scale;
         var cy0 = offsetY + (s.gy + s.jy) * scale;
-        if (wave !== undefined) {
-          var age = wave - s.reveal;
-          if (age <= 0) continue;
-          var rise = Math.min(1,age*8);
-          targetCtx.globalAlpha = rise;
-          cy0 -= Math.sin(rise*Math.PI*2)*(1-rise)*destR*2;
-        }
         var vSlot = (s.hash >>> 10) % gemVariants.length;
         var envSample = null;
         if (envData) {
@@ -1202,8 +1196,15 @@
           var col = vSlot % pack.cols, row = (vSlot / pack.cols) | 0;
           targetCtx.drawImage(sheet, col * cell, row * cell, cell, cell, dx, dy, actualSize, actualSize);
         }
-        if (wave !== undefined && age < .65 && (s.hash % 9) === 0) {
-          var gleam = Math.sin(Math.min(1,age/.65)*Math.PI);
+        var age = wave === undefined ? -1 : wave-s.sparkleStart;
+        if (age > 0 && age < .12) {
+          var gleam = Math.sin(age/.12*Math.PI);
+          targetCtx.fillStyle = 'rgba(255,250,245,'+(gleam*.72)+')';
+          targetCtx.beginPath();
+          targetCtx.arc(cx0,cy0,destR*.85,0,TAU);
+          targetCtx.fill();
+        }
+        if (age > 0 && age < .12 && s.hash%9 === 0) {
           var ray = destR*(1+2*gleam);
           targetCtx.fillStyle = 'rgba(255,248,240,'+(gleam*.9)+')';
           targetCtx.beginPath();
@@ -2396,10 +2397,10 @@
           var ty = Math.max(0, Math.min(1, (gy - pad) / spanY));
           var t = Math.max(0, Math.min(1, tx * 0.62 + (1 - ty) * 0.38));
           var hue = ((264 + t * 146) % 360 + 360) % 360;
-          var across = st[0]/item.overlay.width, down = st[1]/item.overlay.height;
-          var front = .70*across + .22*down + .08*(1+Math.sin(down*8))/2;
-          var reveal = solidItems.length-1 + (st[3] ? 0 : .55) + front*.42;
-          allStones.push({gx: gx, gy: gy, r: r, jx: jx, jy: jy, hue: hue, hash: hash, reveal:reveal});
+          var appearAt = (st[3] ? 0 : .12) + .12*(hash/4294967296);
+          var front = .90*tx + .10*(1+Math.sin(ty*8))/2;
+          var sparkleStart = (st[3] ? .26 : .60) + front*.21;
+          allStones.push({gx: gx, gy: gy, r: r, jx: jx, jy: jy, hue: hue, hash: hash, appearAt:appearAt, sparkleStart:sparkleStart});
         }
         pg.drawImage(item.overlay, ox, oy);
       }
@@ -3334,7 +3335,7 @@
     }
     var hasWave = wave && box && stoneLayout && stoneLayout.stones.length;
     var hasRoll = glyphRun && glyphRun.letters.some(function (letter) { return !!letter; });
-    var textDuration = hasWave ? Math.min(8000,1600+items.length*155) : hasRoll ? 2500 : 0;
+    var textDuration = hasWave || hasRoll ? 2500 : 0;
     var stickerDuration = flash ? 1000 : 0;
     var duration = stickerDuration + textDuration;
     return {canvas:frame,ctx:g,duration:duration,stickerDuration:stickerDuration,render:function (progress) {
@@ -3347,7 +3348,7 @@
         if (glyphRun) glyphRun.progress = textProgress;
         if (original) renderSolidGlyph(g,solidLayout,box.scale,-box.w/2,-box.h/2,selectedColor(),glyphRun);
         else renderStones(g,stoneLayout,box.scale,-box.w/2,-box.h/2,false,Math.min(w,h),scene,
-          wave ? textProgress/.82*(items.length+.13) : undefined);
+          hasWave ? textProgress : undefined);
         g.restore();
       }
       stickers.paint(g,w,h,false,stickerProgress,stickerDuration);
