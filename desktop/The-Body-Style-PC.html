@@ -1255,7 +1255,7 @@ window.createStickerTool = function (onChange) {
   return {paint:paint, editing:editing,
     glyphArt:function () {
       return catalog.filter(function (item) { return item.image.naturalWidth; }).map(function (item) {
-        return {image:item.image,ratio:item[3]/256};
+        return {letters:item[0],image:item.image,ratio:item[3]/256};
       });
     },
     custom:function () { return visible && mode === 'custom'; },
@@ -1573,8 +1573,8 @@ window.createStickerTool = function (onChange) {
       label: 'Pirata One',
       family: 'PirataOne',
       css: '220px PirataOne',
-      leading: 216,
-      track: 16,
+      leading: 196,
+      track: 8,
       useStrokeTable: false,
       supported: supportedPirataOne
     }
@@ -3539,10 +3539,8 @@ window.createStickerTool = function (onChange) {
         var letter = roll.letters[i];
         var age = roll.progress - letter.start;
         if (age >= 0 && age < .32) {
-          var tick = Math.floor(age/.065);
-          var art = letter.options[stoneHash(i,tick,73) % letter.options.length];
-          var artHeight = letter.width*art.ratio;
-          targetCtx.drawImage(art.image,letter.cx-letter.width/2,letter.cy-artHeight/2,letter.width,artHeight);
+          var artHeight = letter.width*letter.art.ratio;
+          targetCtx.drawImage(letter.art.image,letter.cx-letter.width/2,letter.cy-artHeight/2,letter.width,artHeight);
           continue;
         }
       }
@@ -4730,21 +4728,13 @@ window.createStickerTool = function (onChange) {
     var scene = src && box ? {env:getPhotoEnv(src),cx:box.x,cy:box.y,turns:turns,cw:w,ch:h} : null;
     var glyphRun = null;
     if (roll && items.length) {
-      // All SVGs use one display width. Rank by the resulting height for this font.
       var art = stickers.glyphArt();
-      var widths = items.filter(function (it) { return /[a-z]/i.test(it.c); }).map(function (it) {
-        return it.metrics.left+it.metrics.right;
-      }).sort(function (a,b) { return a-b; });
-      var width = Math.max(1,(widths[Math.floor(widths.length/2)] || 100)*.87);
       glyphRun = {progress:0,letters:items.map(function (it,i) {
-        if (!art.length || !/[a-z]/i.test(it.c)) return null;
-        var m = it.metrics, wanted = (m.ascent+m.descent)/width;
-        var options = art.slice().sort(function (a,b) {
-          return Math.abs(a.ratio-wanted)-Math.abs(b.ratio-wanted);
-        }).slice(0,3);
+        if (!art.length || !/^[A-Za-z]$/.test(it.c)) return null;
+        var m = it.metrics;
         return {cx:it.x+(m.right-m.left)/2,cy:it.y+(m.descent-m.ascent)/2,
           width:Math.max(1,m.left+m.right)*1.12,
-          start:.12+.36*i/items.length,options:options};
+          inkHeight:Math.max(1,m.ascent+m.descent),start:.12+.36*i/items.length};
       })};
       for (var i=1;i<items.length;i++) {
         var left = glyphRun.letters[i-1], right = glyphRun.letters[i];
@@ -4753,6 +4743,28 @@ window.createStickerTool = function (onChange) {
         var extra = Math.max(0,gap+.05*Math.min(left.width,right.width));
         left.width += extra;
         right.width += extra;
+      }
+      if (art.length) {
+        var byShape = art.slice().sort(function (a,b) { return a.ratio-b.ratio; });
+        var widthByChar = Object.create(null), heightScale = 1.12;
+        glyphRun.letters.forEach(function (letter,i) {
+          if (!letter) return;
+          var c = items[i].c;
+          widthByChar[c] = Math.max(widthByChar[c] || 0,letter.width);
+          heightScale = Math.max(heightScale,letter.width*byShape[0].ratio/letter.inkHeight);
+        });
+        glyphRun.letters.forEach(function (letter,i) {
+          if (!letter) return;
+          // Preserve the font's relative ink heights and enough width to meet the next sticker.
+          var c = items[i].c, targetHeight = letter.inkHeight*heightScale;
+          var maxRatio = targetHeight/widthByChar[c];
+          var best = byShape[0];
+          byShape.forEach(function (shape) {
+            if (shape.ratio <= maxRatio) best = shape;
+          });
+          letter.art = best;
+          letter.width = targetHeight/best.ratio;
+        });
       }
     }
     var hasWave = wave && box && stoneLayout && stoneLayout.stones.length;
@@ -4829,11 +4841,30 @@ window.createStickerTool = function (onChange) {
     });
   }
 // Included inside the editor closure by build.py for the standalone PC edition.
-function motionPhoto(jpeg, video, timestamp) {
+function vivoVideoInfo(coverFrame) {
+  var encoder=new TextEncoder();
+  var marker='motionphoto00010000000000000';
+  var info=encoder.encode(JSON.stringify({
+    'com.android.camera.imageTime':coverFrame,
+    'com.android.camera.livePhoto.firstFrame':0,
+    'com.android.camera.livephoto':marker
+  }));
+  function size(value) {
+    var bytes=new Uint8Array(4);
+    new DataView(bytes.buffer).setUint32(0,value);
+    return bytes;
+  }
+  var footer=new Blob([size(47),marker,new Uint8Array([255,255,255,255,27,42,57,72,87,102,117,132,147,162,179])]);
+  var payload=new Blob(['vivoMediaExtInfo','vivo',info,size(info.length),'cameralbum!',footer]);
+  return new Blob([size(8+payload.size),'uuid',payload]);
+}
+function motionPhoto(jpeg, video, timestamp, coverFrame) {
+  video=new Blob([video,vivoVideoInfo(coverFrame)],{type:'video/mp4'});
   var xml = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
-    '<rdf:Description rdf:about="" xmlns:Camera="http://ns.google.com/photos/1.0/camera/" ' +
+    '<rdf:Description rdf:about="" xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" xmlns:VCamera="http://ns.vivo.com/photos/1.0/camera/" ' +
     'xmlns:Container="http://ns.google.com/photos/1.0/container/" xmlns:Item="http://ns.google.com/photos/1.0/container/item/" ' +
-    'Camera:MotionPhoto="1" Camera:MotionPhotoVersion="1" Camera:MotionPhotoPresentationTimestampUs="'+timestamp+'">' +
+    'GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1" GCamera:MotionPhotoPresentationTimestampUs="'+timestamp+'" ' +
+    'VCamera:VMotionPhotoVersion="1" VCamera:VMotionPhotoSource="1">' +
     '<Container:Directory><rdf:Seq><rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary"/></rdf:li>' +
     '<rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="'+video.size+'"/></rdf:li>' +
     '</rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta>';
@@ -4871,7 +4902,7 @@ publishVideo.onclick = async function () {
     if (!active()) return;
     var frames=Math.ceil(animation.duration/100);
     var timestamp=Math.round(animation.duration*1000*(frames-1)/frames);
-    var url=URL.createObjectURL(motionPhoto(jpeg,video,timestamp));
+    var url=URL.createObjectURL(motionPhoto(jpeg,video,timestamp,frames-1));
     var link=document.createElement('a');
     link.href=url;
     link.download='TheBodyStyle_'+Date.now()+'_MP.jpg';

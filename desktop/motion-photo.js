@@ -1,9 +1,28 @@
 // Included inside the editor closure by build.py for the standalone PC edition.
-function motionPhoto(jpeg, video, timestamp) {
+function vivoVideoInfo(coverFrame) {
+  var encoder=new TextEncoder();
+  var marker='motionphoto00010000000000000';
+  var info=encoder.encode(JSON.stringify({
+    'com.android.camera.imageTime':coverFrame,
+    'com.android.camera.livePhoto.firstFrame':0,
+    'com.android.camera.livephoto':marker
+  }));
+  function size(value) {
+    var bytes=new Uint8Array(4);
+    new DataView(bytes.buffer).setUint32(0,value);
+    return bytes;
+  }
+  var footer=new Blob([size(47),marker,new Uint8Array([255,255,255,255,27,42,57,72,87,102,117,132,147,162,179])]);
+  var payload=new Blob(['vivoMediaExtInfo','vivo',info,size(info.length),'cameralbum!',footer]);
+  return new Blob([size(8+payload.size),'uuid',payload]);
+}
+function motionPhoto(jpeg, video, timestamp, coverFrame) {
+  video=new Blob([video,vivoVideoInfo(coverFrame)],{type:'video/mp4'});
   var xml = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
-    '<rdf:Description rdf:about="" xmlns:Camera="http://ns.google.com/photos/1.0/camera/" ' +
+    '<rdf:Description rdf:about="" xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" xmlns:VCamera="http://ns.vivo.com/photos/1.0/camera/" ' +
     'xmlns:Container="http://ns.google.com/photos/1.0/container/" xmlns:Item="http://ns.google.com/photos/1.0/container/item/" ' +
-    'Camera:MotionPhoto="1" Camera:MotionPhotoVersion="1" Camera:MotionPhotoPresentationTimestampUs="'+timestamp+'">' +
+    'GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1" GCamera:MotionPhotoPresentationTimestampUs="'+timestamp+'" ' +
+    'VCamera:VMotionPhotoVersion="1" VCamera:VMotionPhotoSource="1">' +
     '<Container:Directory><rdf:Seq><rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary"/></rdf:li>' +
     '<rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="'+video.size+'"/></rdf:li>' +
     '</rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta>';
@@ -41,7 +60,7 @@ publishVideo.onclick = async function () {
     if (!active()) return;
     var frames=Math.ceil(animation.duration/100);
     var timestamp=Math.round(animation.duration*1000*(frames-1)/frames);
-    var url=URL.createObjectURL(motionPhoto(jpeg,video,timestamp));
+    var url=URL.createObjectURL(motionPhoto(jpeg,video,timestamp,frames-1));
     var link=document.createElement('a');
     link.href=url;
     link.download='TheBodyStyle_'+Date.now()+'_MP.jpg';

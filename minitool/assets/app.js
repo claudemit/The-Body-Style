@@ -138,8 +138,8 @@
       label: 'Pirata One',
       family: 'PirataOne',
       css: '220px PirataOne',
-      leading: 216,
-      track: 16,
+      leading: 196,
+      track: 8,
       useStrokeTable: false,
       supported: supportedPirataOne
     }
@@ -2104,10 +2104,8 @@
         var letter = roll.letters[i];
         var age = roll.progress - letter.start;
         if (age >= 0 && age < .32) {
-          var tick = Math.floor(age/.065);
-          var art = letter.options[stoneHash(i,tick,73) % letter.options.length];
-          var artHeight = letter.width*art.ratio;
-          targetCtx.drawImage(art.image,letter.cx-letter.width/2,letter.cy-artHeight/2,letter.width,artHeight);
+          var artHeight = letter.width*letter.art.ratio;
+          targetCtx.drawImage(letter.art.image,letter.cx-letter.width/2,letter.cy-artHeight/2,letter.width,artHeight);
           continue;
         }
       }
@@ -3295,21 +3293,13 @@
     var scene = src && box ? {env:getPhotoEnv(src),cx:box.x,cy:box.y,turns:turns,cw:w,ch:h} : null;
     var glyphRun = null;
     if (roll && items.length) {
-      // All SVGs use one display width. Rank by the resulting height for this font.
       var art = stickers.glyphArt();
-      var widths = items.filter(function (it) { return /[a-z]/i.test(it.c); }).map(function (it) {
-        return it.metrics.left+it.metrics.right;
-      }).sort(function (a,b) { return a-b; });
-      var width = Math.max(1,(widths[Math.floor(widths.length/2)] || 100)*.87);
       glyphRun = {progress:0,letters:items.map(function (it,i) {
-        if (!art.length || !/[a-z]/i.test(it.c)) return null;
-        var m = it.metrics, wanted = (m.ascent+m.descent)/width;
-        var options = art.slice().sort(function (a,b) {
-          return Math.abs(a.ratio-wanted)-Math.abs(b.ratio-wanted);
-        }).slice(0,3);
+        if (!art.length || !/^[A-Za-z]$/.test(it.c)) return null;
+        var m = it.metrics;
         return {cx:it.x+(m.right-m.left)/2,cy:it.y+(m.descent-m.ascent)/2,
           width:Math.max(1,m.left+m.right)*1.12,
-          start:.12+.36*i/items.length,options:options};
+          inkHeight:Math.max(1,m.ascent+m.descent),start:.12+.36*i/items.length};
       })};
       for (var i=1;i<items.length;i++) {
         var left = glyphRun.letters[i-1], right = glyphRun.letters[i];
@@ -3318,6 +3308,28 @@
         var extra = Math.max(0,gap+.05*Math.min(left.width,right.width));
         left.width += extra;
         right.width += extra;
+      }
+      if (art.length) {
+        var byShape = art.slice().sort(function (a,b) { return a.ratio-b.ratio; });
+        var widthByChar = Object.create(null), heightScale = 1.12;
+        glyphRun.letters.forEach(function (letter,i) {
+          if (!letter) return;
+          var c = items[i].c;
+          widthByChar[c] = Math.max(widthByChar[c] || 0,letter.width);
+          heightScale = Math.max(heightScale,letter.width*byShape[0].ratio/letter.inkHeight);
+        });
+        glyphRun.letters.forEach(function (letter,i) {
+          if (!letter) return;
+          // Preserve the font's relative ink heights and enough width to meet the next sticker.
+          var c = items[i].c, targetHeight = letter.inkHeight*heightScale;
+          var maxRatio = targetHeight/widthByChar[c];
+          var best = byShape[0];
+          byShape.forEach(function (shape) {
+            if (shape.ratio <= maxRatio) best = shape;
+          });
+          letter.art = best;
+          letter.width = targetHeight/best.ratio;
+        });
       }
     }
     var hasWave = wave && box && stoneLayout && stoneLayout.stones.length;

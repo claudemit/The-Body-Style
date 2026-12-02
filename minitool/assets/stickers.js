@@ -254,7 +254,7 @@ window.createStickerTool = function (onChange) {
   return {paint:paint, editing:editing,
     glyphArt:function () {
       return catalog.filter(function (item) { return item.image.naturalWidth; }).map(function (item) {
-        return {image:item.image,ratio:item[3]/256};
+        return {letters:item[0],image:item.image,ratio:item[3]/256};
       });
     },
     custom:function () { return visible && mode === 'custom'; },
