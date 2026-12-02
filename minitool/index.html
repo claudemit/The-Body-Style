@@ -17,18 +17,32 @@
         <div class="command-bar">
           <label class="upload primary" id="uploadBtn">上传图片<input type="file" id="photo" accept="image/*" aria-label="上传图片"></label>
           <button type="button" id="save" disabled>导出图片</button>
+          <button type="button" id="saveGif" disabled>导出动画</button>
         </div>
       </header>
       <section class="stage" id="stage">
-        <canvas id="preview" aria-label="合成预览，可拖动文字与缩放字号"></canvas>
+        <div class="preview-frame">
+          <canvas id="preview" aria-label="合成预览，可拖动文字与缩放字号"></canvas>
+          <small id="stickerStatus" role="status"></small>
+        </div>
       </section>
     </div>
     <aside>
+      <nav class="tool-dock" aria-label="编辑功能分组">
+        <button type="button" data-mobile-tool="text" class="on" aria-pressed="true"><span>文本</span></button>
+        <button type="button" data-mobile-tool="stickers" aria-pressed="false"><span>贴纸</span></button>
+        <button type="button" data-mobile-tool="animation" aria-pressed="false"><span>动画</span></button>
+        <button type="button" data-mobile-tool="photo" aria-pressed="false"><span>滤镜</span></button>
+      </nav>
+      <small id="fileStatus" role="status"></small>
       <small id="status" role="status">正在准备画布…</small>
       <div class="tool-panel panel-text">
         <div class="field">
-          <textarea id="words" rows="3" maxlength="100" spellcheck="false" autocapitalize="characters" aria-label="文字">The
+          <div class="text-input-row"><textarea id="words" rows="3" maxlength="100" spellcheck="false" autocapitalize="characters" aria-label="文字">The
 Body</textarea>
+            <button type="button" class="pill glyph-toggle" id="glyphMode" data-mode="stones" aria-pressed="false" title="切换水钻文字 / 原字">水钻
+文字</button>
+          </div>
           <div class="cross-bar">
             <button type="button" class="cross-btn" id="insertCrossTall" title="Cross Bottony (✞)" aria-label="Cross Bottony">
               <svg class="cross-ico" viewBox="0 0 24 28" width="16" height="19" aria-hidden="true"><rect x="10.4" y="4.5" width="3.2" height="19" fill="currentColor"/><rect x="4.5" y="8.4" width="15" height="3.2" fill="currentColor"/><circle cx="12" cy="2.3" r="1.9" fill="currentColor"/><circle cx="9.9" cy="4.3" r="1.9" fill="currentColor"/><circle cx="14.1" cy="4.3" r="1.9" fill="currentColor"/><circle cx="2.3" cy="10" r="1.9" fill="currentColor"/><circle cx="4.3" cy="7.9" r="1.9" fill="currentColor"/><circle cx="4.3" cy="12.1" r="1.9" fill="currentColor"/><circle cx="21.7" cy="10" r="1.9" fill="currentColor"/><circle cx="19.7" cy="7.9" r="1.9" fill="currentColor"/><circle cx="19.7" cy="12.1" r="1.9" fill="currentColor"/><circle cx="12" cy="25.7" r="1.9" fill="currentColor"/><circle cx="9.9" cy="23.7" r="1.9" fill="currentColor"/><circle cx="14.1" cy="23.7" r="1.9" fill="currentColor"/></svg>
@@ -58,26 +72,21 @@ Body</textarea>
         </div>
 
         <div class="font-row">
-          <fieldset class="field font-group">
-            <legend>字体</legend>
+          <fieldset class="field font-group" aria-label="字体">
             <div class="presets">
               <label class="preset"><input type="radio" name="font" value="OldLondon" checked><span class="pill font-pill-ol">Old London</span></label>
-              <label class="preset"><input type="radio" name="font" value="PirataOne"><span class="pill font-pill-po">Pirata One</span></label>
+              <label class="preset"><input type="radio" name="font" value="Manufacturing"><span class="pill font-pill-mc">Manufacturing</span></label>
             </div>
           </fieldset>
-          <div class="field glyph-group">
-            <span class="field-label">字形</span>
-            <button type="button" class="pill glyph-toggle" id="glyphMode" data-mode="stones" aria-pressed="false" title="单击切换水钻 / 原字">水钻</button>
-          </div>
         </div>
 
         <fieldset class="field color-group" aria-label="颜色">
           <div class="radios">
             <label class="radio" title="水晶"><input type="radio" name="color" value="clear" aria-label="水晶" checked><span class="chip"><span class="swatch swatch-clear"></span></span></label>
-            <label class="radio" title="冰蓝"><input type="radio" name="color" value="blue" aria-label="冰蓝"><span class="chip"><span class="swatch swatch-blue"></span></span></label>
             <label class="radio" title="粉红"><input type="radio" name="color" value="pink" aria-label="粉红"><span class="chip"><span class="swatch swatch-pink"></span></span></label>
+            <label class="radio" title="冰蓝"><input type="radio" name="color" value="blue" aria-label="冰蓝"><span class="chip"><span class="swatch swatch-blue"></span></span></label>
             <label class="radio" title="琥珀"><input type="radio" name="color" value="amber" aria-label="琥珀"><span class="chip"><span class="swatch swatch-amber"></span></span></label>
-            <label class="radio" title="彩虹"><input type="radio" name="color" value="rainbow" aria-label="彩虹"><span class="chip"><span class="icon" aria-hidden="true">🌈</span></span></label>
+            <label class="radio" title="彩虹"><input type="radio" name="color" value="rainbow" aria-label="彩虹"><span class="chip"><span class="swatch swatch-rainbow"></span></span></label>
           </div>
         </fieldset>
 
@@ -95,6 +104,34 @@ Body</textarea>
         </div>
       </div>
 
+      <div class="tool-panel panel-stickers">
+        <fieldset class="field" aria-label="贴纸排列">
+          <div class="presets sticker-modes">
+            <button type="button" class="pill" id="stickerVisibility" aria-label="显示贴纸" aria-pressed="true">显示</button>
+            <label class="preset"><input type="radio" name="stickerMode" value="border" checked><span class="pill">四周型</span></label>
+            <label class="preset"><input type="radio" name="stickerMode" value="corners"><span class="pill">四角型</span></label>
+            <label class="preset"><input type="radio" name="stickerMode" value="custom"><span class="pill">自定义</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="field" aria-label="贴纸图案" aria-describedby="stickerStatus">
+          <div id="stickerChoices" class="sticker-grid"></div>
+        </fieldset>
+        <button type="button" id="removeSticker" hidden>移除选中贴纸</button>
+      </div>
+      <div class="tool-panel panel-animation">
+        <button type="button" id="playAnimation" disabled>预览动画</button>
+        <fieldset class="field">
+          <legend>贴纸动画</legend>
+          <label class="check"><input type="checkbox" id="flashEffect" checked><span>随机闪现</span></label>
+        </fieldset>
+        <fieldset class="field">
+          <legend>文字动画</legend>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="waveEffect" checked><span>水钻闪耀</span></label>
+            <label class="check"><input type="checkbox" id="rollEffect" checked disabled><span>字画滚动</span></label>
+          </div>
+        </fieldset>
+      </div>
       <div class="tool-panel panel-photo">
         <fieldset class="field film-group">
           <legend>胶片预设</legend>
@@ -114,22 +151,22 @@ Body</textarea>
     </aside>
   </main>
 
-  <nav class="tool-dock" aria-label="编辑功能分组">
-    <button type="button" data-mobile-tool="text" class="on" aria-pressed="true"><span>文字</span></button>
-    <button type="button" data-mobile-tool="photo" aria-pressed="false"><span>图片</span></button>
-  </nav>
 
   <div id="exportSheet" class="modal-mask" role="dialog" aria-modal="true" aria-label="导出预览" hidden>
     <div class="modal-card">
       <img id="exportImage" alt="导出的图片">
+      <div id="exportStatus" role="status"></div>
       <div class="pair">
         <button type="button" id="closeExport">返回编辑</button>
         <button type="button" id="saveAlbum" class="primary">保存到相册</button>
+        <button type="button" id="publishVideo" hidden>发布视频</button>
       </div>
     </div>
   </div>
 
   <script defer src="./assets/strokes.js"></script>
+  <script defer src="./assets/stickers.js"></script>
+  <script defer src="./assets/gifenc.js"></script>
   <script defer src="./assets/app.js"></script>
 </body>
 </html>

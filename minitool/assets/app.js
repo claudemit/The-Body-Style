@@ -3,24 +3,7 @@
 
   function $(id) { return document.getElementById(id); }
 
-  // 1. Chrome 61 Flex gap behavior detection (runs once before layout work)
-  (function detectFlexGap() {
-    if (!document.body) return;
-    var flex = document.createElement('div');
-    flex.style.position = 'absolute';
-    flex.style.visibility = 'hidden';
-    flex.style.display = 'flex';
-    flex.style.flexDirection = 'column';
-    flex.style.rowGap = '1px';
-    flex.appendChild(document.createElement('div'));
-    flex.appendChild(document.createElement('div'));
-    document.body.appendChild(flex);
-    var ok = flex.scrollHeight === 1;
-    flex.parentNode.removeChild(flex);
-    if (ok) document.documentElement.classList.add('supports-flex-gap');
-  }());
-
-  // 2. Xiaohongshu MiniTool container capability & version helpers
+  // Xiaohongshu MiniTool container capability & version helpers
   function getClientVersion(buildVersion) {
     return Math.floor((Number(buildVersion) || 0) / 1000);
   }
@@ -112,28 +95,35 @@
   // Bottom mobile tool dock switching (文字 / 图片)
   var dockBtns = document.querySelectorAll('.tool-dock [data-mobile-tool]');
   function setActiveTool(tool) {
-    if (tool !== 'text' && tool !== 'photo') tool = 'text';
+    if (['text','stickers','animation','photo'].indexOf(tool) < 0) tool = 'text';
+    if (document.body.getAttribute('data-tool') === tool) return;
+    drag = null;
+    pinch = null;
     document.body.setAttribute('data-tool', tool);
     for (var di = 0; di < dockBtns.length; di++) {
       var on = dockBtns[di].getAttribute('data-mobile-tool') === tool;
       dockBtns[di].classList.toggle('on', on);
       dockBtns[di].setAttribute('aria-pressed', on ? 'true' : 'false');
     }
+    if (stickers) draw(false);
   }
   for (var db = 0; db < dockBtns.length; db++) {
     dockBtns[db].addEventListener('click', function () {
-      setActiveTool(this.getAttribute('data-mobile-tool'));
+      var tool = this.getAttribute('data-mobile-tool');
+      setActiveTool(tool);
+      if (tool === 'animation') previewAnimation();
     });
   }
 
   var canvas = $('preview');
   var ctx = canvas.getContext('2d');
   var status = $('status');
+  var fileStatus = $('fileStatus');
   var saveBtn = $('save');
   var strokeGlyphs = window.TBS_STROKES || {};
 
   var supportedOldLondon = new Set([26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 338, 339, 352, 353, 376, 402, 710, 732, 8211, 8212, 8216, 8217, 8218, 8220, 8221, 8222, 8224, 8225, 8226, 8230, 8240, 8249, 8250, 8482, 8729, 9769, 10010, 10013, 10014, 10021, 57344, 57345, 57346, 57347, 57348, 57349, 57350, 57351, 57352, 57353, 57354, 57355, 57356]);
-  var supportedPirataOne = new Set([0, 13, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 189, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 402, 490, 491, 508, 509, 510, 511, 536, 537, 538, 539, 567, 601, 700, 710, 711, 728, 729, 730, 731, 732, 733, 956, 7748, 7749, 7808, 7809, 7810, 7811, 7812, 7813, 7868, 7869, 7922, 7923, 7928, 7929, 8211, 8212, 8216, 8217, 8218, 8220, 8221, 8222, 8224, 8225, 8226, 8230, 8240, 8249, 8250, 8260, 8364, 8482, 8531, 8532, 8722, 8725, 8729, 9769, 10010, 10013, 10014, 10021, 64256, 64257, 64258, 64259]);
+  var supportedManufacturing = new Set([32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 180, 181, 182, 183, 184, 186, 187, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 399, 447, 503, 567, 601, 768, 769, 770, 771, 772, 773, 774, 775, 776, 778, 779, 780, 783, 789, 807, 808, 868, 8194, 8195, 8201, 8216, 8217, 8220, 8221, 8230, 8260, 8364, 8383, 8413, 11799, 42843, 64257, 64258]);
   var fontConfigs = {
     OldLondon: {
       label: 'Old London',
@@ -144,14 +134,14 @@
       useStrokeTable: true,
       supported: supportedOldLondon
     },
-    PirataOne: {
-      label: 'Pirata One',
-      family: 'PirataOne',
-      css: '220px PirataOne',
+    Manufacturing: {
+      label: 'Manufacturing',
+      family: 'Manufacturing',
+      css: '220px Manufacturing',
       leading: 216,
       track: 16,
       useStrokeTable: false,
-      supported: supportedPirataOne
+      supported: supportedManufacturing
     }
   };
   function selectedFont() {
@@ -408,7 +398,7 @@
   var stoneLayout = null;
   var solidLayout = null;
   var center = [0.5, 0.5];
-  var fontSize = 39;
+  var fontSize = 24;
   var SIZE_MIN = 15, SIZE_MAX = 85;
   var turns = 0;
   var drag = null;
@@ -1125,7 +1115,7 @@
     ];
   }
 
-  function renderStones(targetCtx, layout, scale, offsetX, offsetY, exact, minDim, sceneCtx) {
+  function renderStones(targetCtx, layout, scale, offsetX, offsetY, exact, minDim, sceneCtx, wave) {
     if (!layout || !layout.stones.length) return;
     var isRainbow = layout.colorMode === 'rainbow';
     var isClear = layout.colorMode === 'clear';
@@ -1165,6 +1155,13 @@
         var s = list[k];
         var cx0 = offsetX + (s.gx + s.jx) * scale;
         var cy0 = offsetY + (s.gy + s.jy) * scale;
+        if (wave !== undefined) {
+          var age = wave - s.reveal;
+          if (age <= 0) continue;
+          var rise = Math.min(1,age*8);
+          targetCtx.globalAlpha = rise;
+          cy0 -= Math.sin(rise*Math.PI*2)*(1-rise)*destR*2;
+        }
         var vSlot = (s.hash >>> 10) % gemVariants.length;
         var envSample = null;
         if (envData) {
@@ -1204,6 +1201,21 @@
         } else {
           var col = vSlot % pack.cols, row = (vSlot / pack.cols) | 0;
           targetCtx.drawImage(sheet, col * cell, row * cell, cell, cell, dx, dy, actualSize, actualSize);
+        }
+        if (wave !== undefined && age < .65 && (s.hash % 9) === 0) {
+          var gleam = Math.sin(Math.min(1,age/.65)*Math.PI);
+          var ray = destR*(1+2*gleam);
+          targetCtx.fillStyle = 'rgba(255,248,240,'+(gleam*.9)+')';
+          targetCtx.beginPath();
+          targetCtx.moveTo(cx0,cy0-ray);
+          targetCtx.lineTo(cx0+ray*.2,cy0-ray*.2);
+          targetCtx.lineTo(cx0+ray,cy0);
+          targetCtx.lineTo(cx0+ray*.2,cy0+ray*.2);
+          targetCtx.lineTo(cx0,cy0+ray);
+          targetCtx.lineTo(cx0-ray*.2,cy0+ray*.2);
+          targetCtx.lineTo(cx0-ray,cy0);
+          targetCtx.lineTo(cx0-ray*.2,cy0-ray*.2);
+          targetCtx.closePath(); targetCtx.fill();
         }
         // Faceted local-background color overlay strictly onto the shadow wedges
         // (synced across clear & colored diamonds; highlights remain 100% pure).
@@ -2050,7 +2062,8 @@
     var count = stoneLayout ? stoneLayout.stones.length : 0;
     if (!count) return;
     var mode = activeViewMode();
-    var sz = Math.round(fontSize) + '%';
+    var box = geometry();
+    var sz = Math.round(box ? box.scale * 22000 / Math.min(canvas.width, canvas.height) : fontSize) + '%';
     if (mode === 'original') {
       status.textContent = '原字 · 字号 ' + sz + ' · 拖动/缩放';
     } else if (mode === 'paths') {
@@ -2062,7 +2075,7 @@
     }
   }
 
-  function renderSolidGlyph(targetCtx, layout, scale, ox, oy, colorMode) {
+  function renderSolidGlyph(targetCtx, layout, scale, ox, oy, colorMode, roll) {
     targetCtx.save();
     targetCtx.translate(ox, oy);
     targetCtx.scale(scale, scale);
@@ -2087,6 +2100,17 @@
     targetCtx.textAlign = 'left';
     for (var i = 0; i < layout.items.length; i++) {
       var it = layout.items[i];
+      if (roll && roll.letters[i]) {
+        var letter = roll.letters[i];
+        var age = roll.progress - letter.start;
+        if (age >= 0 && age < .32) {
+          var tick = Math.floor(age/.065);
+          var art = letter.options[stoneHash(i,tick,73) % letter.options.length];
+          var artHeight = roll.width*art.ratio;
+          targetCtx.drawImage(art.image,letter.cx-roll.width/2,letter.cy-artHeight/2,roll.width,artHeight);
+          continue;
+        }
+      }
       var cg = customGlyphs[it.c];
       if (cg) cg.draw(targetCtx, it.x, it.y);
       else targetCtx.fillText(it.c, it.x, it.y);
@@ -2233,7 +2257,7 @@
     }
     var charsAll = Array.from(input);
     for (var ci = 0; ci < charsAll.length; ci++) {
-      if (!/\s/.test(charsAll[ci]) && !fontCfg.supported.has(charsAll[ci].codePointAt(0))) {
+      if (!/\s/.test(charsAll[ci]) && !customGlyphs[charsAll[ci]] && !fontCfg.supported.has(charsAll[ci].codePointAt(0))) {
         status.textContent = '有字符超出 ' + fontCfg.label + ' 字库，请换成支持的字母、数字或符号。';
         return;
       }
@@ -2360,9 +2384,10 @@
           for (var s0 = 0; s0 < stones.length; s0++) {
             cg.beginPath(); cg.arc(stones[s0][0], stones[s0][1], 1.25, 0, TAU); cg.fill();
           }
-          cache.set(c, {overlay: overlay, stones: stones, x: gx0, y: gy0, count: stones.length});
+          cache.set(c, {overlay: overlay, stones: stones, metrics:metrics, x: gx0, y: gy0, count: stones.length});
         }
         var item = cache.get(c);
+        solidItems[solidItems.length-1].metrics = item.metrics;
         var ox = left - item.x, oy = baseline - item.y;
         for (var sIdx = 0; sIdx < item.stones.length; sIdx++) {
           var st = item.stones[sIdx];
@@ -2373,7 +2398,10 @@
           var ty = Math.max(0, Math.min(1, (gy - pad) / spanY));
           var t = Math.max(0, Math.min(1, tx * 0.62 + (1 - ty) * 0.38));
           var hue = ((264 + t * 146) % 360 + 360) % 360;
-          allStones.push({gx: gx, gy: gy, r: r, jx: jx, jy: jy, hue: hue, hash: hash});
+          var across = st[0]/item.overlay.width, down = st[1]/item.overlay.height;
+          var front = .70*across + .22*down + .08*(1+Math.sin(down*8))/2;
+          var reveal = solidItems.length-1 + (st[3] ? 0 : .55) + front*.42;
+          allStones.push({gx: gx, gy: gy, r: r, jx: jx, jy: jy, hue: hue, hash: hash, reveal:reveal});
         }
         pg.drawImage(item.overlay, ox, oy);
       }
@@ -2401,7 +2429,10 @@
     var bw = swap ? lh : lw;
     var bh = swap ? lw : lh;
     var scale = Math.min(w, h) * fontSize / 22000;
-    return {x: center[0] * w, y: center[1] * h, w: lw * scale, h: lh * scale, bw: bw * scale, bh: bh * scale, scale: scale};
+    return {x: center[0] * w, y: center[1] * h, w: lw * scale, h: lh * scale,
+      bw: bw * scale, bh: bh * scale, scale: scale,
+      inkW: (swap ? layer.inkH : layer.inkW) * scale,
+      inkH: (swap ? layer.inkW : layer.inkH) * scale};
   }
 
   function clampCenterPx(cx, cy, w, h) {
@@ -2683,6 +2714,7 @@
   }
 
   function draw(exporting) {
+    stopAnimation();
     var envSrc = null;
     if (photo) {
       var pDims = exporting
@@ -2715,30 +2747,15 @@
       }
       ctx.restore();
     }
-    saveBtn.disabled = !box;
-  }
-
-  var pendingAutoFit = false;
-  function fitSizeToPhoto() {
-    if (!photo || !layer) return;
-    var lw = layer.logicalWidth || layer.width, lh = layer.logicalHeight || layer.height;
-    var swap = turns % 2 === 1;
-    var bw = swap ? lh : lw;
-    var bh = swap ? lw : lh;
-    var pw = photo.naturalWidth, ph = photo.naturalHeight;
-    var minDim = Math.min(pw, ph);
-    if (!bw || !bh || !minDim) return;
-    var targetScale = Math.min(pw * 0.82 / bw, ph * 0.78 / bh);
-    fontSize = Math.max(SIZE_MIN, Math.min(SIZE_MAX, Math.round(targetScale * 22000 / minDim)));
-    updateStatusText();
-    pendingAutoFit = false;
+    stickers.paint(ctx, canvas.width, canvas.height, !exporting);
+    saveBtn.disabled = (!box && !stickers.canDrawWithoutText()) || !stickers.ready();
+    updateAnimationControls();
   }
 
   function schedule() {
     cancelAnimationFrame(queued);
     queued = requestAnimationFrame(function () {
       makeLayer();
-      if (pendingAutoFit && layer) fitSizeToPhoto();
       var pitch = 5 * 1.5 * currentPitchSpacing();
       inspectGlyph(pitch);
       draw(false);
@@ -2758,6 +2775,7 @@
   $('photo').addEventListener('change', async function (e) {
     var file = e.target.files && e.target.files[0];
     if (!file) return;
+    fileStatus.textContent = '';
     var version = ++uploadVersion;
     var url = URL.createObjectURL(file);
     try {
@@ -2769,18 +2787,16 @@
       previewSource = null;
       exportSource = null;
       cachedPhotoEnv = null;
-      pendingAutoFit = true;
       $('uploadBtn').classList.remove('primary');
       saveBtn.classList.add('primary');
       $('ev').disabled = false;
       $('hue').disabled = false;
       $('ev').value = '0';
       $('hue').value = '0';
-      if (layer) fitSizeToPhoto();
       updatePhotoControls();
       schedule();
     } catch (err) {
-      if (version === uploadVersion) status.textContent = '无法读取此图片，请尝试 JPG、PNG 或 WebP。';
+      if (version === uploadVersion) fileStatus.textContent = '无法读取此图片，请尝试 JPG、PNG 或 WebP。';
     } finally {
       URL.revokeObjectURL(url);
       if (version === uploadVersion) e.target.value = '';
@@ -2818,7 +2834,7 @@
 
   ['words', 'diam', 'pitch'].forEach(function (id) { $(id).addEventListener('input', schedule); });
   function refreshViewMode() {
-    if (!layer) return;
+    if (!layer) { draw(false); return; }
     var pitch = 5 * 1.5 * currentPitchSpacing();
     inspectGlyph(pitch);
     updateStatusText();
@@ -2830,7 +2846,7 @@
     btn.setAttribute('data-mode', next);
     btn.setAttribute('aria-pressed', next === 'original' ? 'true' : 'false');
     var isOrig = next === 'original';
-    btn.textContent = isOrig ? '原字' : '水钻';
+    btn.textContent = isOrig ? '原字' : '水钻\n文字';
     var gemCtrl = $('gemControls'), inspCtrl = $('inspectControls');
     if (gemCtrl) gemCtrl.hidden = isOrig;
     if (inspCtrl) inspCtrl.hidden = isOrig;
@@ -2858,7 +2874,13 @@
   var colorRadios = document.querySelectorAll('input[name="color"]');
   for (var cr = 0; cr < colorRadios.length; cr++) colorRadios[cr].addEventListener('change', schedule);
   var fontRadios = document.querySelectorAll('input[name="font"]');
-  for (var fnr = 0; fnr < fontRadios.length; fnr++) fontRadios[fnr].addEventListener('change', schedule);
+  function changeFont() {
+    var useOldLondonDefaults = selectedFont() === 'OldLondon';
+    $('uppercase').checked = useOldLondonDefaults;
+    $('fitWidth').checked = useOldLondonDefaults;
+    schedule();
+  }
+  for (var fnr = 0; fnr < fontRadios.length; fnr++) fontRadios[fnr].addEventListener('change', changeFont);
 
   $('center').addEventListener('click', function () { center = [0.5, 0.5]; draw(false); });
   $('rotate').addEventListener('click', function () { turns = (turns + 1) % 4; draw(false); });
@@ -2868,9 +2890,19 @@
     return [(clientX - rect.left) * canvas.width / rect.width, (clientY - rect.top) * canvas.height / rect.height];
   }
   function startDrag(id, clientX, clientY) {
+    var pt = pointerCoords(clientX, clientY);
+    if (!drag && !pinch && stickers.editing()) {
+      if (!stickers.custom()) return false;
+      drag = stickers.grab(pt,canvas.width,canvas.height);
+      drag.startX = clientX;
+      drag.startY = clientY;
+      drag.id = id;
+      drag.sticker = true;
+      return true;
+    }
+    if (document.body.getAttribute('data-tool') !== 'text') return false;
     var box = geometry();
     if (!box || drag || pinch) return false;
-    var pt = pointerCoords(clientX, clientY);
     var dx = pt[0] - box.x, dy = pt[1] - box.y;
     if (Math.abs(dx) > box.bw / 2 || Math.abs(dy) > box.bh / 2) return false;
     drag = {id: id, dx: dx, dy: dy};
@@ -2879,19 +2911,41 @@
   function moveDrag(id, clientX, clientY) {
     if (!drag || drag.id !== id) return;
     var pt = pointerCoords(clientX, clientY);
+    if (drag.sticker) {
+      if (drag.pending) {
+        if (Math.hypot(clientX-drag.startX,clientY-drag.startY)>6) drag.moved = true;
+        return;
+      }
+      stickers.move(pt[0]-drag.dx,pt[1]-drag.dy,canvas.width,canvas.height);
+      return;
+    }
     center = clampCenterPx(pt[0] - drag.dx, pt[1] - drag.dy);
     draw(false);
   }
+  function endDrag(id,x,y,completed) {
+    if (!drag || drag.id !== id) return;
+    if (completed && drag.pending && !drag.moved && !pinch && Math.hypot(x-drag.startX,y-drag.startY)<=6)
+      stickers.place(pointerCoords(x,y),canvas.width,canvas.height);
+    drag = null;
+  }
 
+  function gestureSize() {
+    if (stickers.editing()) return stickers.size();
+    return document.body.getAttribute('data-tool') === 'text' && layer ? fontSize : 0;
+  }
+  function resizeGesture(size) {
+    if (stickers.editing()) stickers.resize(size);
+    else if (document.body.getAttribute('data-tool') === 'text' && layer) setFontSize(size);
+  }
   canvas.addEventListener('wheel', function (e) {
-    if (!layer) return;
+    if (!gestureSize()) return;
     e.preventDefault();
     var dy = e.deltaY;
     if (e.deltaMode === 1) dy *= 16;
     else if (e.deltaMode === 2) dy *= 120;
     dy = Math.max(-180, Math.min(180, dy));
     var rate = e.ctrlKey ? 0.0045 : 0.0012;
-    setFontSize(fontSize * Math.exp(-dy * rate));
+    resizeGesture(gestureSize() * Math.exp(-dy * rate));
   }, {passive: false});
 
   if (window.PointerEvent) {
@@ -2902,14 +2956,14 @@
       if (ids.length < 2) return;
       var p1 = activePointers[ids[0]], p2 = activePointers[ids[1]];
       var d0 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-      if (d0 < 8) return;
       drag = null;
-      pinch = {id1: ids[0], id2: ids[1], d0: d0, size0: fontSize};
+      if (d0 < 1) return;
+      pinch = {id1: ids[0], id2: ids[1], d0: d0, size0: gestureSize()};
     }
     function releasePointer(e) {
       var pid = String(e.pointerId);
       delete activePointers[pid];
-      if (drag && String(drag.id) === pid) drag = null;
+      endDrag(e.pointerId,e.clientX,e.clientY,e.type === 'pointerup');
       if (pinch && (pinch.id1 === pid || pinch.id2 === pid)) pinch = null;
     }
     canvas.addEventListener('pointerdown', function (e) {
@@ -2933,7 +2987,7 @@
         var p1 = activePointers[pinch.id1], p2 = activePointers[pinch.id2];
         if (p1 && p2) {
           var d = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-          if (d >= 4) setFontSize(pinch.size0 * (d / pinch.d0));
+          if (d >= 4) resizeGesture(pinch.size0 * (d / pinch.d0));
         }
         return;
       }
@@ -2949,7 +3003,7 @@
         var t1 = e.touches[0], t2 = e.touches[1];
         var d0 = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
         drag = null;
-        if (d0 >= 8) pinch = {d0: d0, size0: fontSize};
+        if (d0 >= 8) pinch = {d0: d0, size0: gestureSize()};
       } else if (e.touches.length === 1 && !pinch) {
         var t = e.changedTouches[0];
         if (t && startDrag(t.identifier, t.clientX, t.clientY)) e.preventDefault();
@@ -2960,13 +3014,17 @@
         e.preventDefault();
         var t1 = e.touches[0], t2 = e.touches[1];
         var d = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-        if (d >= 4) setFontSize(pinch.size0 * (d / pinch.d0));
+        if (d >= 4) resizeGesture(pinch.size0 * (d / pinch.d0));
         return;
       }
       var t = e.changedTouches[0];
       if (t && drag && drag.id === t.identifier) { e.preventDefault(); moveDrag(t.identifier, t.clientX, t.clientY); }
     }, {passive: false});
     function endTouch(e) {
+      for (var i=0;i<e.changedTouches.length;i++) {
+        var t=e.changedTouches[i];
+        endDrag(t.identifier,t.clientX,t.clientY,e.type === 'touchend');
+      }
       if (e.touches.length < 2) pinch = null;
       if (e.touches.length === 0) drag = null;
     }
@@ -2980,10 +3038,23 @@
   var saveAlbumBtn = $('saveAlbum');
   var exportCanvas = null;
   var exportBlobUrl = '';
+  var gifBlob = null, exportGeneration = 0;
+  var publishVideo = $('publishVideo'), exportStatus = $('exportStatus');
+  var cancelRecording = null;
 
   function closeExportModal() {
+    exportGeneration++;
+    if (cancelRecording) cancelRecording();
+    cancelRecording = null;
+    publishVideo.hidden = true;
+    publishVideo.disabled = false;
+    publishVideo.parentNode.classList.remove('animation-actions');
+    exportStatus.textContent = '';
+    gifBlob = null;
     exportSheet.hidden = true;
     exportImg.removeAttribute('src');
+    exportImg.hidden = false;
+    exportImg.alt = '导出的图片';
     if (exportCanvas) {
       exportCanvas.width = 0;
       exportCanvas.height = 0;
@@ -3035,12 +3106,11 @@
   }
 
   saveBtn.addEventListener('click', function () {
+    fileStatus.textContent = '';
+    draw(false);
+    closeExportModal();
+    var generation = exportGeneration;
     try {
-      if (exportCanvas) {
-        exportCanvas.width = 0;
-        exportCanvas.height = 0;
-        exportCanvas = null;
-      }
       var out = document.createElement('canvas');
       if (photo) {
         var outDims = safePhotoDims(photo.naturalWidth, photo.naturalHeight, 3072, 11000000);
@@ -3074,12 +3144,14 @@
         else og.drawImage(layer, -box.w / 2, -box.h / 2, box.w, box.h);
         og.restore();
       }
+      stickers.paint(og, out.width, out.height);
       exportCanvas = out;
       var previewMime = photo ? 'image/jpeg' : 'image/png';
       var previewQuality = photo ? 0.92 : undefined;
       if (typeof out.toBlob === 'function') {
         out.toBlob(function (blob) {
-          if (!blob) { status.textContent = '导出失败，请尝试分辨率较小的图片。'; return; }
+          if (generation !== exportGeneration) return;
+          if (!blob) { fileStatus.textContent = '导出失败，请尝试分辨率较小的图片。'; return; }
           if (exportBlobUrl) URL.revokeObjectURL(exportBlobUrl);
           exportBlobUrl = URL.createObjectURL(blob);
           exportImg.src = exportBlobUrl;
@@ -3094,25 +3166,49 @@
         exportSheet.hidden = false;
       }
     } catch (err) {
-      status.textContent = '导出失败，请尝试分辨率较小的图片。';
+      fileStatus.textContent = '导出失败，请尝试分辨率较小的图片。';
     }
   });
 
   saveAlbumBtn.addEventListener('click', async function () {
-    if (!exportCanvas || saveAlbumBtn.disabled) return;
+    fileStatus.textContent = '';
+    if (saveAlbumBtn.disabled) return;
+    var generation = exportGeneration;
+    if (!publishVideo.hidden) {
+      publishVideo.disabled = true;
+      exportStatus.textContent = '';
+      if (!gifBlob) {
+        saveAlbumBtn.disabled = true;
+        try {
+          await generateGif(generation);
+        } catch (err) {
+          if (generation === exportGeneration) exportStatus.textContent = 'GIF 生成失败，请重试。';
+        }
+        if (generation !== exportGeneration) return;
+        saveAlbumBtn.disabled = false;
+      }
+      publishVideo.disabled = false;
+    }
+    if (!exportCanvas && !gifBlob) return;
     var mt = window.xhs && window.xhs.miniTool;
     if (!mt || typeof mt.saveImageToPhotosAlbum !== 'function') {
-      saveAlbumBtn.textContent = '请在小红书内保存';
-      status.textContent = '当前非小红书小工具容器环境，请在小红书 App 内保存到相册。';
+      saveAlbumBtn.textContent = gifBlob ? '长按或右键保存动图' : '请在小红书内保存';
+      fileStatus.textContent = '当前非小红书小工具容器环境，请在小红书 App 内保存到相册。';
+      if (gifBlob) exportStatus.textContent = 'GIF 已生成，可长按或右键保存预览图。';
       return;
     }
-    var buildVer = await getBuildVersion();
-    if (buildVer && !isClientVersionAtLeast(buildVer, 9420)) {
-      saveAlbumBtn.textContent = '请升级小红书版本';
-      status.textContent = '当前小红书版本低于 9.42，请升级后保存到相册。';
-      return;
-    }
+    var savingGif = gifBlob;
+    publishVideo.disabled = true;
     saveAlbumBtn.disabled = true;
+    var buildVer = await getBuildVersion();
+    if (generation !== exportGeneration) return;
+    if (buildVer && !isClientVersionAtLeast(buildVer, 9420)) {
+      publishVideo.disabled = false;
+      saveAlbumBtn.disabled = false;
+      saveAlbumBtn.textContent = '请升级小红书版本';
+      fileStatus.textContent = '当前小红书版本低于 9.42，请升级后保存到相册。';
+      return;
+    }
     saveAlbumBtn.textContent = '正在保存…';
 
     async function trySave(preferJpeg, quality, maxEdge, directFallback) {
@@ -3130,36 +3226,290 @@
     }
 
     try {
-      try {
-        await trySave(!!photo, 0.92, 0, false);
-      } catch (firstErr) {
-        if (isPermissionError(firstErr)) throw firstErr;
-        await trySave(true, 0.86, 2048, true);
+      if (savingGif) {
+        var gifData = await new Promise(function (resolve,reject) {
+          var reader = new FileReader();
+          reader.onload = function () { resolve(reader.result); };
+          reader.onerror = function () { reject(reader.error); };
+          reader.readAsDataURL(savingGif);
+        });
+        var gifPath = gifData;
+        if (typeof mt.writeTempFile === 'function') {
+          var tempGif = await mt.writeTempFile({data:gifData});
+          if (tempGif && tempGif.filePath) gifPath = tempGif.filePath;
+        }
+        await mt.saveImageToPhotosAlbum({filePath:gifPath});
+      } else {
+        try {
+          await trySave(!!photo, 0.92, 0, false);
+        } catch (firstErr) {
+          if (generation !== exportGeneration) return;
+          if (isPermissionError(firstErr)) throw firstErr;
+          await trySave(true, 0.86, 2048, true);
+        }
       }
+      if (generation !== exportGeneration) return;
       saveAlbumBtn.textContent = '已保存到相册';
-      status.textContent = '已保存图片至系统相册。';
       setTimeout(function () {
-        if (!exportSheet.hidden) {
+        if (generation === exportGeneration && !exportSheet.hidden) {
           saveAlbumBtn.disabled = false;
-          saveAlbumBtn.textContent = '保存到相册';
+          saveAlbumBtn.textContent = savingGif ? '保存GIF' : '保存到相册';
         }
       }, 1800);
     } catch (err) {
+      if (generation !== exportGeneration) return;
       saveAlbumBtn.disabled = false;
       if (isPermissionError(err)) {
         saveAlbumBtn.textContent = '请开启相册权限';
-        status.textContent = '未开启相册权限，请在系统设置中允许小红书访问照片后重试。';
+        fileStatus.textContent = '未开启相册权限，请在系统设置中允许小红书访问照片后重试。';
       } else {
         var errCode = err && err.errCode != null ? String(err.errCode) : '';
         var errMsg = String((err && (err.errMsg || err.message)) || '').trim();
         var detail = errCode ? '（错误码 ' + errCode + '）' : (errMsg ? '（' + errMsg.slice(0, 36) + '）' : '');
         saveAlbumBtn.textContent = '保存失败，点击重试';
-        status.textContent = '保存失败，请重试' + detail + '。';
+        fileStatus.textContent = '保存失败，请重试' + detail + '。';
       }
+      exportStatus.textContent = fileStatus.textContent;
+    } finally {
+      if (generation === exportGeneration) publishVideo.disabled = false;
     }
   });
 
+  var playback = 0;
+  function stopAnimation() {
+    if (!playback) return;
+    cancelAnimationFrame(playback);
+    playback = 0;
+    $('playAnimation').textContent = '预览动画';
+  }
+
+  function updateAnimationControls() {
+    var original = selectedGlyphMode() === 'original';
+    $('waveEffect').disabled = original;
+    $('rollEffect').disabled = !original;
+    var specific = original ? $('rollEffect') : $('waveEffect');
+    var letters = solidLayout && solidLayout.items.some(function (it) { return /[a-z]/i.test(it.c); });
+    var rollReady = letters && stickers.glyphArt().length;
+    $('flashEffect').disabled = !stickers.canDrawWithoutText();
+    var flash = !$('flashEffect').disabled && $('flashEffect').checked;
+    var canPlay = !saveBtn.disabled && (flash ||
+      specific.checked && (original ? rollReady : stoneLayout && stoneLayout.stones.length));
+    $('saveGif').disabled = $('playAnimation').disabled = !canPlay;
+  }
+
+  function createAnimation(exporting) {
+    var frame = document.createElement('canvas');
+    var sourceW = photo ? photo.naturalWidth : canvas.width;
+    var sourceH = photo ? photo.naturalHeight : canvas.height;
+    var dims = exporting === 'video' ? safePhotoDims(sourceW,sourceH,1280,921600) :
+      exporting ? safePhotoDims(sourceW,sourceH,1920,2073600) :
+      safePhotoDims(sourceW,sourceH,480,480*480);
+    if (exporting === 'video') {
+      dims.w = Math.max(2,2*Math.floor(dims.w/2));
+      dims.h = Math.max(2,2*Math.floor(dims.h/2));
+    }
+    var w = frame.width = dims.w, h = frame.height = dims.h;
+    var g = frame.getContext('2d',{willReadFrequently:true});
+    var back = document.createElement('canvas');
+    back.width = w; back.height = h;
+    var bg = back.getContext('2d'), src = photo && adjustedPhoto(exporting === true);
+    if (src) bg.drawImage(src,0,0,w,h);
+    else {
+      var gradient = bg.createLinearGradient(0,0,w,h);
+      gradient.addColorStop(0,'#221d26'); gradient.addColorStop(.6,'#131219'); gradient.addColorStop(1,'#09090c');
+      bg.fillStyle = gradient; bg.fillRect(0,0,w,h);
+    }
+    var original = selectedGlyphMode() === 'original';
+    var flash = !$('flashEffect').disabled && $('flashEffect').checked;
+    var wave = !original && $('waveEffect').checked, roll = original && $('rollEffect').checked;
+    var box = geometry(w,h), items = solidLayout ? solidLayout.items : [];
+    var scene = src && box ? {env:getPhotoEnv(src),cx:box.x,cy:box.y,turns:turns,cw:w,ch:h} : null;
+    var glyphRun = null;
+    if (roll && items.length) {
+      // All SVGs use one display width. Rank by the resulting height for this font.
+      var art = stickers.glyphArt();
+      var widths = items.filter(function (it) { return /[a-z]/i.test(it.c); }).map(function (it) {
+        return it.metrics.left+it.metrics.right;
+      }).sort(function (a,b) { return a-b; });
+      var width = Math.max(1,(widths[Math.floor(widths.length/2)] || 100)*.87);
+      glyphRun = {width:width,progress:0,letters:items.map(function (it,i) {
+        if (!art.length || !/[a-z]/i.test(it.c)) return null;
+        var m = it.metrics, wanted = (m.ascent+m.descent)/width;
+        var options = art.slice().sort(function (a,b) {
+          return Math.abs(a.ratio-wanted)-Math.abs(b.ratio-wanted);
+        }).slice(0,3);
+        return {cx:it.x+(m.right-m.left)/2,cy:it.y+(m.descent-m.ascent)/2,
+          start:.12+.36*i/Math.max(1,items.length-1),options:options};
+      })};
+    }
+    var hasWave = wave && box && stoneLayout && stoneLayout.stones.length;
+    var hasRoll = glyphRun && glyphRun.letters.some(function (letter) { return !!letter; });
+    var textDuration = hasWave ? Math.min(8000,1600+items.length*155) : hasRoll ? 2500 : 0;
+    var stickerDuration = flash ? 1000 : 0;
+    var duration = stickerDuration + textDuration;
+    return {canvas:frame,ctx:g,duration:duration,stickerDuration:stickerDuration,render:function (progress) {
+      var elapsed = progress*duration;
+      var textProgress = textDuration ? Math.max(0,Math.min(1,(elapsed-stickerDuration)/textDuration)) : 1;
+      var stickerProgress = elapsed < stickerDuration ? elapsed/stickerDuration : undefined;
+      g.drawImage(back,0,0);
+      if (box) {
+        g.save(); g.translate(box.x,box.y); g.rotate(-turns*Math.PI/2);
+        if (glyphRun) glyphRun.progress = textProgress;
+        if (original) renderSolidGlyph(g,solidLayout,box.scale,-box.w/2,-box.h/2,selectedColor(),glyphRun);
+        else renderStones(g,stoneLayout,box.scale,-box.w/2,-box.h/2,false,Math.min(w,h),scene,
+          wave ? textProgress/.82*(items.length+.13) : undefined);
+        g.restore();
+      }
+      stickers.paint(g,w,h,false,stickerProgress,stickerDuration);
+    }};
+  }
+
+  function previewAnimation() {
+    if ($('playAnimation').disabled) return;
+    stopAnimation();
+    var animation = createAnimation(), start = performance.now();
+    $('playAnimation').textContent = '重新预览';
+    function tick(now) {
+      var progress = (now-start)/animation.duration;
+      if (progress >= 1) { draw(false); return; }
+      animation.render(progress);
+      ctx.drawImage(animation.canvas,0,0,canvas.width,canvas.height);
+      playback = requestAnimationFrame(tick);
+    }
+    playback = requestAnimationFrame(tick);
+  }
+  $('playAnimation').onclick = previewAnimation;
+  ['flashEffect','waveEffect','rollEffect'].forEach(function (id) { $(id).onchange = function () { draw(false); }; });
+
+  $('saveGif').onclick = function () {
+    draw(false);
+    closeExportModal();
+    exportSheet.hidden = false; exportImg.hidden = true;
+    publishVideo.hidden = false;
+    publishVideo.parentNode.classList.add('animation-actions');
+    saveAlbumBtn.textContent = '保存GIF';
+    $('closeExport').focus();
+  };
+  async function generateGif(generation) {
+      var animation = createAnimation(true), w = animation.canvas.width, h = animation.canvas.height;
+      var frames = [], encoder = window.gifenc.GIFEncoder();
+      function addFrames(start, duration) {
+        var ticks = Math.round(duration/10), length = Math.ceil(ticks/8);
+        for (var k=0;k<length;k++) {
+          var first = Math.round(k*ticks/length), next = Math.round((k+1)*ticks/length);
+          frames.push({time:start+first*10,delay:(next-first)*10});
+        }
+      }
+      addFrames(0,animation.stickerDuration);
+      addFrames(animation.stickerDuration,animation.duration-animation.stickerDuration);
+      var count = frames.length;
+      // A shared palette sampled across the sequence prevents flicker on still photos.
+      var stride = Math.max(8,Math.ceil(w*h/40000));
+      var samples = new Uint8Array(4*Math.ceil(w*h/stride)*3), offset = 0;
+      [.15,.5,1].forEach(function (t) {
+        animation.render(t);
+        var data = animation.ctx.getImageData(0,0,w,h).data;
+        for (var p=0;p<data.length;p+=stride*4) {
+          samples[offset++] = data[p]; samples[offset++] = data[p+1];
+          samples[offset++] = data[p+2]; samples[offset++] = 255;
+        }
+      });
+      var palette = window.gifenc.quantize(samples,255);
+      var transparentIndex = palette.length, table = palette.concat([[0,0,0]]);
+      var previous = null;
+      for (var i=0;i<count;i++) {
+        await new Promise(function (resume) { setTimeout(resume,0); });
+        if (generation !== exportGeneration) return;
+        animation.render(frames[i].time/animation.duration);
+        var rgba = animation.ctx.getImageData(0,0,w,h).data;
+        var indices = window.gifenc.applyPalette(rgba,palette);
+        // Retain the preceding frame and encode unchanged photo pixels as transparent.
+        var delta = indices;
+        if (previous) {
+          delta = indices.slice();
+          for (var j=0;j<delta.length;j++) if (indices[j]===previous[j]) delta[j]=transparentIndex;
+        }
+        encoder.writeFrame(delta,w,h,{palette:i===0 ? table : undefined,delay:frames[i].delay,repeat:0,
+          dispose:1,transparent:i>0,transparentIndex:transparentIndex});
+        previous = indices;
+        exportStatus.textContent = '正在生成 GIF ' + Math.round(100*(i+1)/count) + '%';
+      }
+      encoder.finish();
+      gifBlob = new Blob([encoder.bytesView()],{type:'image/gif'});
+      exportBlobUrl = URL.createObjectURL(gifBlob);
+      exportImg.alt = '循环动图预览'; exportImg.src = exportBlobUrl; exportImg.hidden = false;
+      exportStatus.textContent = '';
+  }
+
+  function recordVideo(animation, mime) {
+    return new Promise(function (resolve,reject) {
+      var stream = animation.canvas.captureStream(30), recorder, chunks = [], timer = 0;
+      function finish(error) {
+        clearTimeout(timer);
+        cancelRecording = null;
+        if (recorder) {
+          recorder.onstop = recorder.onerror = recorder.ondataavailable = null;
+          if (recorder.state !== 'inactive') recorder.stop();
+        }
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        if (error || !chunks.length) reject(error || new Error('没有生成视频帧'));
+        else resolve(new Blob(chunks,{type:'video/mp4'}));
+      }
+      try {
+        recorder = new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3000000});
+        recorder.ondataavailable = function (event) { if (event.data.size) chunks.push(event.data); };
+        recorder.onerror = function () { finish(new Error('视频编码失败')); };
+        recorder.onstop = function () { finish(); };
+        cancelRecording = function () { finish(new Error('已返回编辑')); };
+        recorder.start();
+        var start = performance.now();
+        function tick() {
+          try {
+            var progress = Math.min(1,(performance.now()-start)/animation.duration);
+            animation.render(progress);
+            if (progress < 1) timer = setTimeout(tick,1000/30);
+            else timer = setTimeout(function () { recorder.stop(); },100);
+          } catch (err) { finish(err); }
+        }
+        tick();
+      } catch (err) { finish(err); }
+    });
+  }
+  publishVideo.onclick = async function () {
+    var mt = window.xhs && window.xhs.miniTool, generation = exportGeneration;
+    if (!mt || !mt.postNote || !mt.writeTempFile) {
+      exportStatus.textContent = '请在支持视频笔记的小红书 App 内发布。';
+      return;
+    }
+    var mime = window.MediaRecorder && MediaRecorder.isTypeSupported && canvas.captureStream &&
+      ['video/mp4;codecs=avc1','video/mp4'].filter(function (type) { return MediaRecorder.isTypeSupported(type); })[0];
+    if (!mime) { exportStatus.textContent = '当前设备不支持 MP4 录制，可选择保存GIF。'; return; }
+    saveAlbumBtn.disabled = publishVideo.disabled = true;
+    try {
+      exportStatus.textContent = '正在生成视频，请保持页面打开…';
+      var video = await recordVideo(createAnimation('video'),mime);
+      if (generation !== exportGeneration) return;
+      var data = await new Promise(function (resolve,reject) {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(reader.result); };
+        reader.onerror = function () { reject(new Error('读取视频失败')); };
+        reader.readAsDataURL(video);
+      });
+      if (generation !== exportGeneration) return;
+      var temp = await mt.writeTempFile({data:data});
+      if (generation !== exportGeneration) return;
+      if (!temp || !temp.filePath) throw new Error('未取得视频文件');
+      exportStatus.textContent = '正在打开笔记发布页…';
+      await mt.postNote({pageType:'video_publish',mediaInfo:{video_resources:{video_url:temp.filePath}}});
+      if (generation === exportGeneration) exportStatus.textContent = '';
+    } catch (err) {
+      if (generation === exportGeneration) exportStatus.textContent = '视频未导出：' + (err.errMsg || err.message || '请重试');
+    } finally {
+      if (generation === exportGeneration) saveAlbumBtn.disabled = publishVideo.disabled = false;
+    }
+  };
   // Boot: draw initial backdrop, apply capsule safe area, wait for WOFF font cleanly
+  var stickers = window.createStickerTool(function () { draw(false); updateStatusText(); });
   draw(false);
   applyCapsuleSafeArea();
 
@@ -3172,7 +3522,7 @@
     var timer = setTimeout(finishBoot, 2500);
     Promise.all([
       document.fonts.load('220px OldLondon'),
-      document.fonts.load('220px PirataOne')
+      document.fonts.load('220px Manufacturing')
     ]).then(function () {
       clearTimeout(timer);
       finishBoot();
