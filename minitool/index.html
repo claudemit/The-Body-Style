@@ -17,7 +17,7 @@
         <div class="command-bar">
           <label class="upload primary" id="uploadBtn">上传图片<input type="file" id="photo" accept="image/*" aria-label="上传图片"></label>
           <button type="button" id="save" disabled>导出图片</button>
-          <button type="button" id="saveGif" disabled>导出动画</button>
+          <button type="button" id="publishVideo" disabled>发布视频</button>
         </div>
       </header>
       <section class="stage" id="stage">
@@ -159,14 +159,13 @@ Body</textarea>
       <div class="pair">
         <button type="button" id="closeExport">返回编辑</button>
         <button type="button" id="saveAlbum" class="primary">保存到相册</button>
-        <button type="button" id="publishVideo" class="primary" hidden>发布视频</button>
       </div>
     </div>
   </div>
 
   <script defer src="./assets/strokes.js"></script>
   <script defer src="./assets/stickers.js"></script>
-  <script defer src="./assets/gifenc.js"></script>
+  <script defer src="./assets/compat-video.js"></script>
   <script defer src="./assets/app.js"></script>
 </body>
 </html>

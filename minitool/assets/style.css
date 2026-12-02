@@ -695,8 +695,8 @@ footer {
 .modal-card img[hidden] { display: none; }
 
 .modal-card .pair { background: #fff; }
-.modal-card .animation-actions { grid-template-columns: repeat(3, 1fr); }
-#publishVideo[hidden], #exportStatus:empty { display: none; }
+.modal-card .video-actions { grid-template-columns: 1fr; }
+#saveAlbum[hidden], #exportStatus:empty { display: none; }
 #exportStatus { background: #fff; padding: 8px 12px; }
 
 .modal-card button {

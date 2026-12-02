@@ -3038,20 +3038,18 @@
   var saveAlbumBtn = $('saveAlbum');
   var exportCanvas = null;
   var exportBlobUrl = '';
-  var gifBlob = null, exportGeneration = 0;
+  var exportGeneration = 0;
   var publishVideo = $('publishVideo'), exportStatus = $('exportStatus');
   var cancelRecording = null;
 
   function closeExportModal() {
     exportGeneration++;
+    publishVideo.disabled = $('playAnimation').disabled;
     if (cancelRecording) cancelRecording();
     cancelRecording = null;
-    publishVideo.hidden = true;
-    saveAlbumBtn.classList.add('primary');
-    publishVideo.disabled = false;
-    publishVideo.parentNode.classList.remove('animation-actions');
+    saveAlbumBtn.hidden = false;
+    saveAlbumBtn.parentNode.classList.remove('video-actions');
     exportStatus.textContent = '';
-    gifBlob = null;
     exportSheet.hidden = true;
     exportImg.removeAttribute('src');
     exportImg.hidden = false;
@@ -3175,30 +3173,13 @@
     fileStatus.textContent = '';
     if (saveAlbumBtn.disabled) return;
     var generation = exportGeneration;
-    if (!publishVideo.hidden) {
-      publishVideo.disabled = true;
-      exportStatus.textContent = '';
-      if (!gifBlob) {
-        saveAlbumBtn.disabled = true;
-        try {
-          await generateGif(generation);
-        } catch (err) {
-          if (generation === exportGeneration) exportStatus.textContent = 'GIF 生成失败，请重试。';
-        }
-        if (generation !== exportGeneration) return;
-        saveAlbumBtn.disabled = false;
-      }
-      publishVideo.disabled = false;
-    }
-    if (!exportCanvas && !gifBlob) return;
+    if (!exportCanvas) return;
     var mt = window.xhs && window.xhs.miniTool;
     if (!mt || typeof mt.saveImageToPhotosAlbum !== 'function') {
-      saveAlbumBtn.textContent = gifBlob ? '长按或右键保存动图' : '请在小红书内保存';
+      saveAlbumBtn.textContent = '请在小红书内保存';
       fileStatus.textContent = '当前非小红书小工具容器环境，请在小红书 App 内保存到相册。';
-      if (gifBlob) exportStatus.textContent = 'GIF 已生成，可长按或右键保存预览图。';
       return;
     }
-    var savingGif = gifBlob;
     publishVideo.disabled = true;
     saveAlbumBtn.disabled = true;
     var buildVer = await getBuildVersion();
@@ -3227,34 +3208,19 @@
     }
 
     try {
-      if (savingGif) {
-        var gifData = await new Promise(function (resolve,reject) {
-          var reader = new FileReader();
-          reader.onload = function () { resolve(reader.result); };
-          reader.onerror = function () { reject(reader.error); };
-          reader.readAsDataURL(savingGif);
-        });
-        var gifPath = gifData;
-        if (typeof mt.writeTempFile === 'function') {
-          var tempGif = await mt.writeTempFile({data:gifData});
-          if (tempGif && tempGif.filePath) gifPath = tempGif.filePath;
-        }
-        await mt.saveImageToPhotosAlbum({filePath:gifPath});
-      } else {
-        try {
-          await trySave(!!photo, 0.92, 0, false);
-        } catch (firstErr) {
-          if (generation !== exportGeneration) return;
-          if (isPermissionError(firstErr)) throw firstErr;
-          await trySave(true, 0.86, 2048, true);
-        }
+      try {
+        await trySave(!!photo, 0.92, 0, false);
+      } catch (firstErr) {
+        if (generation !== exportGeneration) return;
+        if (isPermissionError(firstErr)) throw firstErr;
+        await trySave(true, 0.86, 2048, true);
       }
       if (generation !== exportGeneration) return;
       saveAlbumBtn.textContent = '已保存到相册';
       setTimeout(function () {
         if (generation === exportGeneration && !exportSheet.hidden) {
           saveAlbumBtn.disabled = false;
-          saveAlbumBtn.textContent = savingGif ? '保存GIF' : '保存到相册';
+          saveAlbumBtn.textContent = '保存到相册';
         }
       }, 1800);
     } catch (err) {
@@ -3295,17 +3261,19 @@
     var flash = !$('flashEffect').disabled && $('flashEffect').checked;
     var canPlay = !saveBtn.disabled && (flash ||
       specific.checked && (original ? rollReady : stoneLayout && stoneLayout.stones.length));
-    $('saveGif').disabled = $('playAnimation').disabled = !canPlay;
+    publishVideo.disabled = $('playAnimation').disabled = !canPlay;
   }
 
   function createAnimation(exporting) {
     var frame = document.createElement('canvas');
     var sourceW = photo ? photo.naturalWidth : canvas.width;
     var sourceH = photo ? photo.naturalHeight : canvas.height;
-    var dims = exporting === 'video' ? safePhotoDims(sourceW,sourceH,1280,921600) :
+    var dims = exporting === 'compactVideo' ? safePhotoDims(sourceW,sourceH,854,409920) :
+      exporting === 'compatVideo' ? safePhotoDims(sourceW,sourceH,1280,921600) :
+      exporting === 'video' ? safePhotoDims(sourceW,sourceH,1280,921600) :
       exporting ? safePhotoDims(sourceW,sourceH,1920,2073600) :
       safePhotoDims(sourceW,sourceH,480,480*480);
-    if (exporting === 'video') {
+    if (exporting === 'video' || exporting === 'compatVideo' || exporting === 'compactVideo') {
       dims.w = Math.max(2,2*Math.floor(dims.w/2));
       dims.h = Math.max(2,2*Math.floor(dims.h/2));
     }
@@ -3391,67 +3359,6 @@
   $('playAnimation').onclick = previewAnimation;
   ['flashEffect','waveEffect','rollEffect'].forEach(function (id) { $(id).onchange = function () { draw(false); }; });
 
-  $('saveGif').onclick = function () {
-    draw(false);
-    closeExportModal();
-    exportSheet.hidden = false; exportImg.hidden = true;
-    publishVideo.hidden = false;
-    saveAlbumBtn.classList.remove('primary');
-    publishVideo.parentNode.classList.add('animation-actions');
-    saveAlbumBtn.textContent = '保存GIF';
-    publishVideo.focus();
-  };
-  async function generateGif(generation) {
-      var animation = createAnimation(true), w = animation.canvas.width, h = animation.canvas.height;
-      var frames = [], encoder = window.gifenc.GIFEncoder();
-      function addFrames(start, duration) {
-        var ticks = Math.round(duration/10), length = Math.ceil(ticks/8);
-        for (var k=0;k<length;k++) {
-          var first = Math.round(k*ticks/length), next = Math.round((k+1)*ticks/length);
-          frames.push({time:start+first*10,delay:(next-first)*10});
-        }
-      }
-      addFrames(0,animation.stickerDuration);
-      addFrames(animation.stickerDuration,animation.duration-animation.stickerDuration);
-      var count = frames.length;
-      // A shared palette sampled across the sequence prevents flicker on still photos.
-      var stride = Math.max(8,Math.ceil(w*h/40000));
-      var samples = new Uint8Array(4*Math.ceil(w*h/stride)*3), offset = 0;
-      [.15,.5,1].forEach(function (t) {
-        animation.render(t);
-        var data = animation.ctx.getImageData(0,0,w,h).data;
-        for (var p=0;p<data.length;p+=stride*4) {
-          samples[offset++] = data[p]; samples[offset++] = data[p+1];
-          samples[offset++] = data[p+2]; samples[offset++] = 255;
-        }
-      });
-      var palette = window.gifenc.quantize(samples,255);
-      var transparentIndex = palette.length, table = palette.concat([[0,0,0]]);
-      var previous = null;
-      for (var i=0;i<count;i++) {
-        await new Promise(function (resume) { setTimeout(resume,0); });
-        if (generation !== exportGeneration) return;
-        animation.render(frames[i].time/animation.duration);
-        var rgba = animation.ctx.getImageData(0,0,w,h).data;
-        var indices = window.gifenc.applyPalette(rgba,palette);
-        // Retain the preceding frame and encode unchanged photo pixels as transparent.
-        var delta = indices;
-        if (previous) {
-          delta = indices.slice();
-          for (var j=0;j<delta.length;j++) if (indices[j]===previous[j]) delta[j]=transparentIndex;
-        }
-        encoder.writeFrame(delta,w,h,{palette:i===0 ? table : undefined,delay:frames[i].delay,repeat:0,
-          dispose:1,transparent:i>0,transparentIndex:transparentIndex});
-        previous = indices;
-        exportStatus.textContent = '正在生成 GIF ' + Math.round(100*(i+1)/count) + '%';
-      }
-      encoder.finish();
-      gifBlob = new Blob([encoder.bytesView()],{type:'image/gif'});
-      exportBlobUrl = URL.createObjectURL(gifBlob);
-      exportImg.alt = '循环动图预览'; exportImg.src = exportBlobUrl; exportImg.hidden = false;
-      exportStatus.textContent = '';
-  }
-
   function recordVideo(animation, mime) {
     return new Promise(function (resolve,reject) {
       var stream = animation.canvas.captureStream(30), recorder, chunks = [], timer = 0;
@@ -3487,6 +3394,13 @@
     });
   }
   publishVideo.onclick = async function () {
+    draw(false);
+    closeExportModal();
+    exportSheet.hidden = false;
+    exportImg.hidden = true;
+    saveAlbumBtn.hidden = true;
+    saveAlbumBtn.parentNode.classList.add('video-actions');
+    $('closeExport').focus();
     var mt = window.xhs && window.xhs.miniTool, generation = exportGeneration;
     if (!mt || !mt.postNote || !mt.writeTempFile) {
       exportStatus.textContent = '请在支持视频笔记的小红书 App 内发布。';
@@ -3494,11 +3408,25 @@
     }
     var mime = window.MediaRecorder && MediaRecorder.isTypeSupported && canvas.captureStream &&
       ['video/mp4;codecs=avc1','video/mp4'].filter(function (type) { return MediaRecorder.isTypeSupported(type); })[0];
-    if (!mime) { exportStatus.textContent = '当前设备不支持 MP4 录制，可选择保存GIF。'; return; }
     saveAlbumBtn.disabled = publishVideo.disabled = true;
     try {
       exportStatus.textContent = '正在生成视频，请保持页面打开…';
-      var video = await recordVideo(createAnimation('video'),mime);
+      var video;
+      if (mime) {
+        try { video = await recordVideo(createAnimation('video'),mime); }
+        catch (err) { if (generation !== exportGeneration) return; }
+      }
+      if (!video) {
+        var active = function () {
+          return generation === exportGeneration;
+        };
+        var report = function (percent) { exportStatus.textContent = '正在生成兼容视频 ' + percent + '%'; };
+        try { video = await window.encodeCompatVideo(createAnimation('compatVideo'),active,report); }
+        catch (err) {
+          if (!err.videoBudget || !active()) throw err;
+          video = await window.encodeCompatVideo(createAnimation('compactVideo'),active,report);
+        }
+      }
       if (generation !== exportGeneration) return;
       var data = await new Promise(function (resolve,reject) {
         var reader = new FileReader();
@@ -3512,7 +3440,7 @@
       if (!temp || !temp.filePath) throw new Error('未取得视频文件');
       exportStatus.textContent = '正在打开笔记发布页…';
       await mt.postNote({pageType:'video_publish',mediaInfo:{video_resources:{video_url:temp.filePath}}});
-      if (generation === exportGeneration) exportStatus.textContent = '';
+      if (generation === exportGeneration) closeExportModal();
     } catch (err) {
       if (generation === exportGeneration) exportStatus.textContent = '视频未导出：' + (err.errMsg || err.message || '请重试');
     } finally {
