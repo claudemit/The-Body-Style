@@ -123,7 +123,7 @@
   var strokeGlyphs = window.TBS_STROKES || {};
 
   var supportedOldLondon = new Set([26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 338, 339, 352, 353, 376, 402, 710, 732, 8211, 8212, 8216, 8217, 8218, 8220, 8221, 8222, 8224, 8225, 8226, 8230, 8240, 8249, 8250, 8482, 8729, 9769, 10010, 10013, 10014, 10021, 57344, 57345, 57346, 57347, 57348, 57349, 57350, 57351, 57352, 57353, 57354, 57355, 57356]);
-  var supportedManufacturing = new Set([32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 180, 181, 182, 183, 184, 186, 187, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 399, 447, 503, 567, 601, 768, 769, 770, 771, 772, 773, 774, 775, 776, 778, 779, 780, 783, 789, 807, 808, 868, 8194, 8195, 8201, 8216, 8217, 8220, 8221, 8230, 8260, 8364, 8383, 8413, 11799, 42843, 64257, 64258]);
+  var supportedPirataOne = new Set([0, 13, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 189, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 402, 490, 491, 508, 509, 510, 511, 536, 537, 538, 539, 567, 601, 700, 710, 711, 728, 729, 730, 731, 732, 733, 956, 7748, 7749, 7808, 7809, 7810, 7811, 7812, 7813, 7868, 7869, 7922, 7923, 7928, 7929, 8211, 8212, 8216, 8217, 8218, 8220, 8221, 8222, 8224, 8225, 8226, 8230, 8240, 8249, 8250, 8260, 8364, 8482, 8531, 8532, 8722, 8725, 8729, 9769, 10010, 10013, 10014, 10021, 64256, 64257, 64258, 64259]);
   var fontConfigs = {
     OldLondon: {
       label: 'Old London',
@@ -134,14 +134,14 @@
       useStrokeTable: true,
       supported: supportedOldLondon
     },
-    Manufacturing: {
-      label: 'Manufacturing',
-      family: 'Manufacturing',
-      css: '220px Manufacturing',
+    PirataOne: {
+      label: 'Pirata One',
+      family: 'PirataOne',
+      css: '220px PirataOne',
       leading: 216,
       track: 16,
       useStrokeTable: false,
-      supported: supportedManufacturing
+      supported: supportedPirataOne
     }
   };
   function selectedFont() {
@@ -2106,8 +2106,8 @@
         if (age >= 0 && age < .32) {
           var tick = Math.floor(age/.065);
           var art = letter.options[stoneHash(i,tick,73) % letter.options.length];
-          var artHeight = roll.width*art.ratio;
-          targetCtx.drawImage(art.image,letter.cx-roll.width/2,letter.cy-artHeight/2,roll.width,artHeight);
+          var artHeight = letter.width*art.ratio;
+          targetCtx.drawImage(art.image,letter.cx-letter.width/2,letter.cy-artHeight/2,letter.width,artHeight);
           continue;
         }
       }
@@ -2348,7 +2348,7 @@
         if (cgGlyph) cgGlyph.draw(guide, left, baseline);
         else guide.fillText(c, left, baseline);
         if (/\s/.test(c)) continue;
-        solidItems.push({c: c, x: left, y: baseline});
+        solidItems.push({c: c, x: left, y: baseline, column: i});
         if (!cache.has(c)) {
           var glyph = document.createElement('canvas'), gctx = glyph.getContext('2d');
           gctx.font = fontCfg.css;
@@ -3047,6 +3047,7 @@
     if (cancelRecording) cancelRecording();
     cancelRecording = null;
     publishVideo.hidden = true;
+    saveAlbumBtn.classList.add('primary');
     publishVideo.disabled = false;
     publishVideo.parentNode.classList.remove('animation-actions');
     exportStatus.textContent = '';
@@ -3332,15 +3333,24 @@
         return it.metrics.left+it.metrics.right;
       }).sort(function (a,b) { return a-b; });
       var width = Math.max(1,(widths[Math.floor(widths.length/2)] || 100)*.87);
-      glyphRun = {width:width,progress:0,letters:items.map(function (it,i) {
+      glyphRun = {progress:0,letters:items.map(function (it,i) {
         if (!art.length || !/[a-z]/i.test(it.c)) return null;
         var m = it.metrics, wanted = (m.ascent+m.descent)/width;
         var options = art.slice().sort(function (a,b) {
           return Math.abs(a.ratio-wanted)-Math.abs(b.ratio-wanted);
         }).slice(0,3);
         return {cx:it.x+(m.right-m.left)/2,cy:it.y+(m.descent-m.ascent)/2,
-          start:.12+.36*i/Math.max(1,items.length-1),options:options};
+          width:Math.max(1,m.left+m.right)*1.12,
+          start:.12+.36*i/items.length,options:options};
       })};
+      for (var i=1;i<items.length;i++) {
+        var left = glyphRun.letters[i-1], right = glyphRun.letters[i];
+        if (!left || !right || items[i].y !== items[i-1].y || items[i].column !== items[i-1].column+1) continue;
+        var gap = right.cx-left.cx-(left.width+right.width)/2;
+        var extra = Math.max(0,gap+.05*Math.min(left.width,right.width));
+        left.width += extra;
+        right.width += extra;
+      }
     }
     var hasWave = wave && box && stoneLayout && stoneLayout.stones.length;
     var hasRoll = glyphRun && glyphRun.letters.some(function (letter) { return !!letter; });
@@ -3386,9 +3396,10 @@
     closeExportModal();
     exportSheet.hidden = false; exportImg.hidden = true;
     publishVideo.hidden = false;
+    saveAlbumBtn.classList.remove('primary');
     publishVideo.parentNode.classList.add('animation-actions');
     saveAlbumBtn.textContent = '保存GIF';
-    $('closeExport').focus();
+    publishVideo.focus();
   };
   async function generateGif(generation) {
       var animation = createAnimation(true), w = animation.canvas.width, h = animation.canvas.height;
@@ -3522,7 +3533,7 @@
     var timer = setTimeout(finishBoot, 2500);
     Promise.all([
       document.fonts.load('220px OldLondon'),
-      document.fonts.load('220px Manufacturing')
+      document.fonts.load('220px PirataOne')
     ]).then(function () {
       clearTimeout(timer);
       finishBoot();

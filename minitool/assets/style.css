@@ -5,8 +5,8 @@
 }
 
 @font-face {
-  font-family: Manufacturing;
-  src: url(./manufacturing-consent.ttf) format("truetype");
+  font-family: PirataOne;
+  src: url(./pirata-one.woff) format("woff");
   font-display: swap;
 }
 
@@ -484,8 +484,8 @@ label.preset input {
   padding: 4px 4px;
 }
 
-.font-pill-mc {
-  font-family: Manufacturing, Georgia, serif;
+.font-pill-po {
+  font-family: PirataOne, Georgia, serif;
   font-size: 15px;
   padding: 4px 4px;
 }

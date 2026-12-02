@@ -1,4 +1,4 @@
-/* gifenc 1.0.3, see gifenc-license.txt */
+/* gifenc 1.0.3, see licenses.json */
 (function (exports) {
 var __defProp = Object.defineProperty;
 var __markAsModule = (target) => __defProp(target, "__esModule", {value: true});

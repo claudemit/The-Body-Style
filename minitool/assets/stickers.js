@@ -145,15 +145,18 @@ window.createStickerTool = function (onChange) {
       var beats = 2*Math.max(3,Math.round(duration*(2/3)/420));
       var time = flashPhase*1.5*beats, slot = Math.floor(time), phase = time-slot;
       var stamp = candidates[Math.floor(flashRandom(slot,1)*candidates.length)];
-      var width = stamp.width*4, height = stamp.height*4;
-      function position(span,size,channel) {
-        // Oversize artwork may bleed past the frame, but its center stays on screen.
-        var inset = size<=span ? size/2 : span*.2;
-        return inset+(span-2*inset)*flashRandom(slot,channel)-size/2;
-      }
+      var maxScale = Math.min(4,Math.min(w,h)/Math.max(stamp.width,stamp.height));
+      var scale = maxScale*(.55+.45*flashRandom(slot,5));
+      var width = stamp.width*scale, height = stamp.height*scale;
+      // Keep the center visible while allowing up to 35% to cross either edge.
+      var x = flashRandom(slot,2)*(w-.3*width)-.35*width;
+      var y = flashRandom(slot,3)*(h-.3*height)-.35*height;
+      var peakAlpha = .45+.55*flashRandom(slot,6);
+      var fadeIn = .12+.20*flashRandom(slot,7);
+      var fadeOut = .20+.16*flashRandom(slot,8);
       g.save();
-      g.globalAlpha *= Math.max(0,Math.min(1,phase/.12,(.94-phase)/.2));
-      drawStamp(stamp.item,position(w,width,2),position(h,height,3),width,height);
+      g.globalAlpha *= peakAlpha*Math.max(0,Math.min(1,phase/fadeIn,(1-phase)/fadeOut));
+      drawStamp(stamp.item,x,y,width,height);
       g.restore();
     }
     if (mode === 'custom') {
