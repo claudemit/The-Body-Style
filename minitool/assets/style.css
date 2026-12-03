@@ -336,6 +336,35 @@ label.check input:checked {
   border: 0;
   background: #842657;
 }
+.animation-row {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  align-items: center;
+  grid-column-gap: 6px;
+}
+.animation-row > span {
+  font-size: 13px;
+  font-weight: 600;
+  color: #584952;
+}
+.animation-row label.preset .pill {
+  background: #f3eaf0;
+  color: #53223e;
+}
+.animation-row label.preset input:checked + .pill {
+  background: #842657;
+  color: #fff;
+}
+.animation-row label.preset input:checked:not(:disabled) + .pill::before {
+  content: "✓";
+  margin-right: 4px;
+}
+.animation-row label.preset input:disabled + .pill {
+  opacity: 1;
+  color: #786f76;
+  background: #f2f1f2;
+  cursor: default;
+}
 .panel-animation input:disabled,
 .panel-animation input:disabled + span { opacity: .42; cursor: default; }
 label.check input:focus + span { text-decoration: underline; }

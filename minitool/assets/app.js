@@ -2076,10 +2076,7 @@
     }
   }
 
-  function renderSolidGlyph(targetCtx, layout, scale, ox, oy, colorMode, roll) {
-    targetCtx.save();
-    targetCtx.translate(ox, oy);
-    targetCtx.scale(scale, scale);
+  function setGlyphFill(targetCtx, layout, colorMode) {
     if (colorMode === 'blue') {
       targetCtx.fillStyle = '#8ad2f6';
     } else if (colorMode === 'pink') {
@@ -2097,6 +2094,33 @@
     } else {
       targetCtx.fillStyle = '#fbf7eb';
     }
+  }
+
+  function coloredRollArt(letter, layout, colorMode) {
+    if (letter.coloredArt && letter.artColor === colorMode) return letter.coloredArt;
+    var stamp = document.createElement('canvas');
+    var image = letter.art.image;
+    stamp.width = image.naturalWidth;
+    stamp.height = image.naturalHeight;
+    var g = stamp.getContext('2d');
+    g.drawImage(image,0,0,stamp.width,stamp.height);
+    g.globalCompositeOperation = 'source-in';
+    var w = letter.width, h = w*letter.art.ratio;
+    var x = letter.cx-w/2, y = letter.cy-h/2;
+    g.scale(stamp.width/w,stamp.height/h);
+    g.translate(-x,-y);
+    setGlyphFill(g,layout,colorMode);
+    g.fillRect(x,y,w,h);
+    letter.coloredArt = stamp;
+    letter.artColor = colorMode;
+    return stamp;
+  }
+
+  function renderSolidGlyph(targetCtx, layout, scale, ox, oy, colorMode, roll) {
+    targetCtx.save();
+    targetCtx.translate(ox, oy);
+    targetCtx.scale(scale, scale);
+    setGlyphFill(targetCtx,layout,colorMode);
     targetCtx.font = layout.fontCss;
     targetCtx.textAlign = 'left';
     for (var i = 0; i < layout.items.length; i++) {
@@ -2106,7 +2130,7 @@
         var age = roll.progress - letter.start;
         if (age >= 0 && age < .32) {
           var artHeight = letter.width*letter.art.ratio;
-          targetCtx.drawImage(letter.art.image,letter.cx-letter.width/2,letter.cy-artHeight/2,letter.width,artHeight);
+          targetCtx.drawImage(coloredRollArt(letter,layout,colorMode),letter.cx-letter.width/2,letter.cy-artHeight/2,letter.width,artHeight);
           continue;
         }
       }
@@ -2787,7 +2811,7 @@
       exportSource = null;
       cachedPhotoEnv = null;
       $('uploadBtn').classList.remove('primary');
-      saveBtn.classList.add('primary');
+      publishVideo.classList.add('primary');
       $('ev').disabled = false;
       $('hue').disabled = false;
       $('ev').value = '0';
@@ -3261,7 +3285,16 @@
   });
 
   var playback = 0;
+  var previewMusic = null;
+  var previewAudioContext = null;
+  var previewAudioVersion = 0;
   function stopAnimation() {
+    previewAudioVersion++;
+    if (previewAudioContext) {
+      previewAudioContext.close().catch(function () {});
+      previewAudioContext = null;
+    }
+    if (previewMusic) { previewMusic.pause(); previewMusic = null; }
     if (!playback) return;
     cancelAnimationFrame(playback);
     playback = 0;
@@ -3285,7 +3318,7 @@
     $('flashEffect').disabled = !stickers.canDrawWithoutText();
     var flash = !$('flashEffect').disabled && $('flashEffect').checked;
     var textReady = specific.checked && (original ? rollReady : stoneLayout && stoneLayout.stones.length);
-    var canPlay = textReady || (flash && stickers.ready());
+    var canPlay = selectedMusic() || textReady || (flash && stickers.ready());
     publishVideo.disabled = $('playAnimation').disabled = !canPlay;
   }
 
@@ -3364,7 +3397,12 @@
     var textDuration = hasWave || hasRoll ? 2500 : 0;
     var stickerDuration = flash ? 1000 : 0;
     var duration = stickerDuration + textDuration;
-    return {canvas:frame,ctx:g,duration:duration,stickerDuration:stickerDuration,render:function (progress) {
+    var music = selectedMusic();
+    if (music) {
+      textDuration = textDuration ? music.duration - stickerDuration : 0;
+      duration = music.duration;
+    }
+    return {canvas:frame,ctx:g,duration:duration,music:music && music.audio,stickerDuration:stickerDuration,render:function (progress) {
       var elapsed = Math.max(0, Math.min(1, progress)) * duration;
       var textProgress = textDuration ? Math.max(0,Math.min(1,(elapsed-stickerDuration)/textDuration)) : 1;
       var stickerProgress = flash && elapsed < stickerDuration ? elapsed/stickerDuration : undefined;
@@ -3381,26 +3419,91 @@
     }};
   }
 
+  async function playPreviewMusic(encoded) {
+    var version = previewAudioVersion;
+    var AudioEngine = window.AudioContext || window.webkitAudioContext;
+    if (AudioEngine) {
+      try {
+        var engine = previewAudioContext = new AudioEngine();
+        await engine.resume();
+        var bytes = Uint8Array.from(atob(encoded),function (c) { return c.charCodeAt(0); });
+        var track = await new Promise(function (resolve,reject) {
+          engine.decodeAudioData(bytes.buffer,resolve,reject);
+        });
+        if (version !== previewAudioVersion) return;
+        var source = engine.createBufferSource();
+        source.buffer = track;
+        source.loop = true;
+        source.connect(engine.destination);
+        source.start();
+        return;
+      } catch (err) {
+        if (version !== previewAudioVersion) return;
+      }
+    }
+    try {
+      previewMusic = new Audio('data:audio/mp4;base64,' + encoded);
+      previewMusic.loop = true;
+      await previewMusic.play();
+    } catch (err) {
+      if (version === previewAudioVersion) $('playAnimation').textContent = '配乐未播放，点此重试';
+    }
+  }
   function previewAnimation() {
     if ($('playAnimation').disabled) return;
     stopAnimation();
     var animation = createAnimation(), start = performance.now();
     $('playAnimation').textContent = '重新预览';
+    if (animation.music) playPreviewMusic(animation.music);
     function tick(now) {
       var progress = (now-start)/animation.duration;
-      if (progress >= 1) { draw(false); return; }
+      if (progress >= 1 && !animation.music) { draw(false); return; }
+      if (progress >= 1) progress = 1;
       animation.render(progress);
       ctx.drawImage(animation.canvas,0,0,canvas.width,canvas.height);
+      if (progress === 1) return;
       playback = requestAnimationFrame(tick);
     }
     playback = requestAnimationFrame(tick);
   }
   $('playAnimation').onclick = previewAnimation;
-  ['flashEffect','waveEffect','rollEffect'].forEach(function (id) { $(id).onchange = function () { draw(false); }; });
+  document.addEventListener('visibilitychange',function () {
+    if (document.hidden) stopAnimation();
+  });
+  function selectedMusic() {
+    var selected = document.querySelector('input[name="music"]:checked');
+    return selected && window.animationMusicData[selected.value];
+  }
+  var musicChoices = document.querySelectorAll('input[name="music"]');
+  function refreshAnimationPreview() {
+    draw(false);
+    previewAnimation();
+  }
+  Array.prototype.forEach.call(musicChoices,function (input) {
+    input.onchange = function () {
+      if (input.checked) Array.prototype.forEach.call(musicChoices,function (other) {
+        if (other !== input) other.checked = false;
+      });
+      refreshAnimationPreview();
+    };
+  });
+  ['flashEffect','waveEffect','rollEffect'].forEach(function (id) { $(id).onchange = refreshAnimationPreview; });
 
-  function recordVideo(animation, mime) {
-    return new Promise(function (resolve,reject) {
+  async function recordVideo(animation, mime) {
+    var audio, source, destination;
+    try {
+    if (animation.music) {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      await audio.resume();
+      var bytes = Uint8Array.from(atob(animation.music),function (c) { return c.charCodeAt(0); });
+      source = audio.createBufferSource();
+      source.buffer = await audio.decodeAudioData(bytes.buffer);
+      destination = audio.createMediaStreamDestination();
+      source.connect(destination);
+    }
+    return await new Promise(function (resolve,reject) {
       var stream = animation.canvas.captureStream(30), recorder, chunks = [], timer = 0;
+      if (destination) stream.addTrack(destination.stream.getAudioTracks()[0]);
       function finish(error) {
         clearTimeout(timer);
         cancelRecording = null;
@@ -3419,18 +3522,20 @@
         recorder.onstop = function () { finish(); };
         cancelRecording = function () { finish(new Error('已返回编辑')); };
         recorder.start();
+        if (source) source.start();
         var start = performance.now();
         function tick() {
           try {
             var progress = Math.min(1,(performance.now()-start)/animation.duration);
             animation.render(progress);
             if (progress < 1) timer = setTimeout(tick,1000/30);
-            else timer = setTimeout(function () { recorder.stop(); },100);
+            else recorder.stop();
           } catch (err) { finish(err); }
         }
         tick();
       } catch (err) { finish(err); }
     });
+    } finally { if (audio) audio.close().catch(function () {}); }
   }
   publishVideo.onclick = async function () {
     draw(false);
@@ -3451,7 +3556,7 @@
     try {
       exportStatus.textContent = '正在生成视频，请保持页面打开…';
       var video;
-      if (mime) {
+      if (mime && !selectedMusic()) {
         try { video = await recordVideo(createAnimation('video'),mime); }
         catch (err) { if (generation !== exportGeneration) return; }
       }

@@ -87,11 +87,36 @@
     var nal=slice.nal(previous ? 65 : 101);
     return new Blob([u32(nal.length),nal]);
   }
-  function movie(frames,w,h,duration,params) {
+  // The bundled AAC clips each have one track and one contiguous media chunk.
+  function musicTrack(encoded, offset) {
+    var bytes=Uint8Array.from(atob(encoded),function (c) { return c.charCodeAt(0); });
+    function child(parent,type) {
+      var view=new DataView(parent.buffer,parent.byteOffset,parent.byteLength);
+      for (var i=0;i+8<=parent.length;) {
+        var size=view.getUint32(i);
+        if (size<8 || i+size>parent.length) break;
+        if (String.fromCharCode.apply(null,parent.subarray(i+4,i+8))===type) return parent.subarray(i,i+size);
+        i+=size;
+      }
+      throw new Error('配乐数据不完整');
+    }
+    function inside(parent,type) { return child(parent.subarray(8),type); }
+    function view(box) { return new DataView(box.buffer,box.byteOffset,box.byteLength); }
+    var track=inside(child(bytes,'moov'),'trak'), data=child(bytes,'mdat');
+    view(inside(track,'tkhd')).setUint32(20,2);
+    var table=inside(inside(inside(inside(track,'mdia'),'minf'),'stbl'),'stco');
+    var chunks=view(table);
+    for(var j=0;j<chunks.getUint32(12);j++) {
+      var pos=16+j*4;
+      chunks.setUint32(pos,offset+chunks.getUint32(pos)-data.byteOffset-8);
+    }
+    return {track:track,data:data.subarray(8)};
+  }
+  function movie(frames,w,h,duration,params,music) {
     var ftyp=box('ftyp',text('isom'),u32(512),text('isomiso2avc1mp41'));
     var sizes=frames.map(function (f) { return f.size; });
     var matrix=u32(65536,0,0,0,65536,0,0,0,1073741824), zero=u32(0);
-    var mvhd=box('mvhd',u32(0,0,0,1000,duration,65536),u16(256,0),u32(0,0),matrix,new Uint8Array(24),u32(2));
+    var mvhd=box('mvhd',u32(0,0,0,1000,duration,65536),u16(256,0),u32(0,0),matrix,new Uint8Array(24),u32(3));
     var tkhd=box('tkhd',u32(7,0,0,1,0,duration,0,0),u16(0,0,0,0),matrix,u32(w*65536,h*65536));
     // Track timescale makes each sample duration integral for any animation length.
     var mdhd=box('mdhd',u32(0,0,0,1000*frames.length,duration*frames.length),u16(21956,0));
@@ -105,8 +130,10 @@
       box('stss',u32(0,1,1)),box('stco',u32(0,1,ftyp.size+8)));
     var dinf=box('dinf',box('dref',u32(0,1),box('url ',u32(1))));
     var minf=box('minf',box('vmhd',u32(1,0,0)),dinf,stbl);
-    var moov=box('moov',mvhd,box('trak',tkhd,box('mdia',mdhd,hdlr,minf)));
-    return new Blob([ftyp,box('mdat',new Blob(frames)),moov],{type:'video/mp4'});
+    var video=new Blob(frames), videoTrack=box('trak',tkhd,box('mdia',mdhd,hdlr,minf));
+    var audio=music && musicTrack(music,ftyp.size+8+video.size);
+    var moov=audio ? box('moov',mvhd,videoTrack,audio.track) : box('moov',mvhd,videoTrack);
+    return new Blob([ftyp,audio ? box('mdat',video,audio.data) : box('mdat',video),moov],{type:'video/mp4'});
   }
   window.encodeCompatVideo=async function (animation,active,progress) {
     var w=animation.canvas.width,h=animation.canvas.height;
@@ -128,6 +155,6 @@
       previous=current;
       progress(Math.round(100*(i+1)/count));
     }
-    return movie(frames,w,h,animation.duration,parameters(w,h));
+    return movie(frames,w,h,animation.duration,parameters(w,h),animation.music);
   };
 })();

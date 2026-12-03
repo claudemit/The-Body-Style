@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 168 168">
+  <defs>
+    <g id="tablet-shape" fill="none" stroke="#ec99bc" stroke-width="2" stroke-linejoin="round">
+      <ellipse rx="38" ry="25"/>
+      <path d="M-38 0v12a38 25 0 0 0 76 0V0"/>
+      <path stroke-width="1.4" d="M-23-1.6h17.5v-6.8h3.6v6.8H22v3.2H-1.9v6.8h-3.6V1.6H-23Z"/>
+    </g>
+    <mask id="front-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="168" height="168">
+      <rect width="168" height="168" fill="white"/>
+      <path transform="translate(117 68) rotate(9)" stroke="black" stroke-width="4" d="M-38 0a38 25 0 0 1 76 0v12a38 25 0 0 1-76 0Z"/>
+    </mask>
+  </defs>
+  <g mask="url(#front-gap)">
+    <use transform="translate(74 42) rotate(92)" xlink:href="#tablet-shape"/>
+  </g>
+  <g transform="translate(117 68) rotate(9)">
+    <use xlink:href="#tablet-shape"/>
+  </g>
+  <g transform="translate(47 121) rotate(-5)">
+    <use xlink:href="#tablet-shape"/>
+  </g>
+</svg>

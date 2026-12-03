@@ -18,7 +18,8 @@ window.createStickerTool = function (onChange) {
     ['w','angel-lamb','天使羊',305.498],
     ['p','flaming-heart','燃烧荆棘心',334.591], ['d','praying-madonna','祈祷圣母',358.01],
     ['l','praying-hands','祈祷手',500.736],
-    ['bf','mushroom','蘑菇',516.627], ['k','pole-dancing-devil','钢管舞恶魔',522.48]
+    ['bf','mushroom','蘑菇',516.627], ['k','pole-dancing-devil','钢管舞恶魔',522.48],
+    ['','pill','药丸',256], ['','pills','三颗线框药丸',256]
   ];
   function design(name) { return catalog.find(function (item) { return item[1] === name; }); }
   var cross = design('cross'), borderSelection = [cross,design('severed-serpent')];
@@ -63,7 +64,7 @@ window.createStickerTool = function (onChange) {
   catalog.forEach(function (item) {
     var btn = document.createElement('button'), img = new Image();
     btn.type = 'button';
-    btn.setAttribute('aria-label', item[0].split('').join('/') + ' · ' + item[2]);
+    btn.setAttribute('aria-label', item[0] ? item[0].split('').join('/') + ' · ' + item[2] : item[2]);
     btn.setAttribute('aria-pressed','false');
     img.alt = '';
     img.onload = function () { if (selected.indexOf(item) >= 0) refresh(); };
@@ -122,16 +123,29 @@ window.createStickerTool = function (onChange) {
   }
   function paint(g, w, h, showSelection, flashPhase, duration) {
     if (!visible) return;
-    var flashing = flashPhase !== undefined && flashPhase < 2/3;
+    var flashing = flashPhase !== undefined && flashPhase < .5;
     var candidates = [];
     var pulseIndex = 0;
+    var rotationIndex = 0;
     function drawInPlace(item,x,y,width,height,featured) {
-      if (flashPhase === undefined || featured || flashPhase >= .9) {
+      if (featured && flashPhase >= .5 && flashPhase < 1) {
+        var index = rotationIndex++;
+        var direction = flashRandom(index,9) < .5 ? -1 : 1;
+        var angle = direction*(.3+.45*flashRandom(index,10))*Math.PI;
+        var swing = Math.sin((flashPhase-.5)*2*Math.PI);
+        g.save();
+        g.translate(x+width/2,y+height/2);
+        g.rotate(angle*swing*swing);
+        drawStamp(item,-width/2,-height/2,width,height);
+        g.restore();
+        return;
+      }
+      if (!flashing || featured) {
         drawStamp(item,x,y,width,height);
         return;
       }
       var phase = flashPhase*5 + flashRandom(pulseIndex++,4);
-      var fade = Math.min(1,(.9-flashPhase)/.15);
+      var fade = Math.min(1,(.5-flashPhase)/.1);
       g.save();
       g.globalAlpha *= 1-.76*fade*(.5+.5*Math.cos(phase*2*Math.PI));
       drawStamp(item,x,y,width,height);
@@ -142,8 +156,7 @@ window.createStickerTool = function (onChange) {
     }
     function drawFlash() {
       if (!candidates.length) return;
-      var beats = 2*Math.max(3,Math.round(duration*(2/3)/420));
-      var time = flashPhase*1.5*beats, slot = Math.floor(time), phase = time-slot;
+      var time = flashPhase*2*6, slot = Math.floor(time), phase = time-slot;
       var stamp = candidates[Math.floor(flashRandom(slot,1)*candidates.length)];
       var maxScale = Math.min(4,Math.min(w,h)/Math.max(stamp.width,stamp.height));
       var scale = maxScale*(.55+.45*flashRandom(slot,5));
