@@ -571,6 +571,15 @@ button, .upload {
   color: inherit;
 }
 
+#playAnimation {
+  min-height: 32px;
+  padding: 5px 12px;
+  line-height: 20px;
+  background: #842657;
+  color: #fff;
+  font-weight: 600;
+}
+
 button:active, .upload:active {
   opacity: 0.78;
 }

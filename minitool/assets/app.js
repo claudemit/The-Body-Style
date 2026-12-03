@@ -2256,7 +2256,7 @@
     }
     var charsAll = Array.from(input);
     for (var ci = 0; ci < charsAll.length; ci++) {
-      if (!/\s/.test(charsAll[ci]) && !customGlyphs[charsAll[ci]] && !fontCfg.supported.has(charsAll[ci].codePointAt(0))) {
+      if (!/\s/.test(charsAll[ci]) && !supportsRollCharacter(charsAll[ci]) && !fontCfg.supported.has(charsAll[ci].codePointAt(0))) {
         status.textContent = '有字符超出 ' + fontCfg.label + ' 字库，请换成支持的字母、数字或符号。';
         return;
       }
@@ -2831,7 +2831,26 @@
   bindSymbolInsert('insertCrossDotted', BOTTONY_DOTTED);
   bindSymbolInsert('insertCrossClub', CLUB_CROSS);
 
-  ['words', 'diam', 'pitch'].forEach(function (id) { $(id).addEventListener('input', schedule); });
+  var punctuation = {'。':'.', '、':',', '“':'"', '”':'"', '‘':"'", '’':"'", '【':'[', '】':']', '《':'<', '》':'>', '—':'-', '　':' '};
+  function normalizeWords() {
+    var value = wordsEl.value.replace(/[！-～]/g, function (c) {
+      return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+    }).replace(/[。、“”‘’【】《》—　]/g, function (c) { return punctuation[c]; });
+    if (value !== wordsEl.value) {
+      var start = wordsEl.selectionStart, end = wordsEl.selectionEnd, direction = wordsEl.selectionDirection;
+      wordsEl.value = value;
+      wordsEl.setSelectionRange(start, end, direction);
+      rememberCaret();
+    }
+    schedule();
+  }
+  var composingWords = false;
+  wordsEl.addEventListener('compositionstart', function () { composingWords = true; });
+  wordsEl.addEventListener('compositionend', function () { composingWords = false; normalizeWords(); });
+  wordsEl.addEventListener('input', function (event) {
+    if (!composingWords && !event.isComposing) normalizeWords();
+  });
+  ['diam', 'pitch'].forEach(function (id) { $(id).addEventListener('input', schedule); });
   function refreshViewMode() {
     if (!layer) { draw(false); return; }
     var pitch = 5 * 1.5 * currentPitchSpacing();
@@ -3249,13 +3268,20 @@
     $('playAnimation').textContent = '预览动画';
   }
 
+  function supportsRollCharacter(c) {
+    return /^[!-~]$/.test(c) || !!customGlyphs[c];
+  }
+
+  function isRollGlyph(item) {
+    return supportsRollCharacter(item.c);
+  }
+
   function updateAnimationControls() {
     var original = selectedGlyphMode() === 'original';
     $('waveEffect').disabled = original;
     $('rollEffect').disabled = !original;
     var specific = original ? $('rollEffect') : $('waveEffect');
-    var letters = solidLayout && solidLayout.items.some(function (it) { return /[a-z]/i.test(it.c); });
-    var rollReady = letters && stickers.glyphArt().length;
+    var rollReady = solidLayout && solidLayout.items.some(isRollGlyph) && stickers.glyphArt().length;
     $('flashEffect').disabled = !stickers.canDrawWithoutText();
     var flash = !$('flashEffect').disabled && $('flashEffect').checked;
     var canPlay = !saveBtn.disabled && (flash ||
@@ -3296,7 +3322,7 @@
     if (roll && items.length) {
       var art = stickers.glyphArt();
       glyphRun = {progress:0,letters:items.map(function (it,i) {
-        if (!art.length || !/^[A-Za-z]$/.test(it.c)) return null;
+        if (!art.length || !isRollGlyph(it)) return null;
         var m = it.metrics;
         return {cx:it.x+(m.right-m.left)/2,cy:it.y+(m.descent-m.ascent)/2,
           width:Math.max(1,m.left+m.right)*1.12,
