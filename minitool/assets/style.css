@@ -347,19 +347,19 @@ label.check input:checked {
   font-weight: 600;
   color: #584952;
 }
-.animation-row label.preset .pill {
+.tool-panel label.preset .pill {
   background: #f3eaf0;
   color: #53223e;
 }
-.animation-row label.preset input:checked + .pill {
+.tool-panel label.preset input:checked + .pill {
   background: #842657;
   color: #fff;
 }
-.animation-row label.preset input:checked:not(:disabled) + .pill::before {
+.tool-panel label.preset input:checked:not(:disabled) + .pill::before {
   content: "✓";
   margin-right: 4px;
 }
-.animation-row label.preset input:disabled + .pill {
+.tool-panel label.preset input:disabled + .pill {
   opacity: 1;
   color: #786f76;
   background: #f2f1f2;
@@ -604,8 +604,8 @@ button, .upload {
   min-height: 32px;
   padding: 5px 12px;
   line-height: 20px;
-  background: #842657;
-  color: #fff;
+  background: #f3eaf0;
+  color: #53223e;
   font-weight: 600;
 }
 
@@ -866,3 +866,11 @@ footer {
     position: static;
   }
 }
+
+.tool-panel button.mini, .tool-panel .cross-btn, .tool-panel #removeSticker,
+.tool-panel #stickerVisibility[aria-pressed="false"], .tool-panel .glyph-toggle[data-mode="original"],
+.tool-panel .sticker-grid button, .tool-panel label.radio .chip { background: #f3eaf0; color: #53223e; }
+.tool-panel .sticker-grid button[aria-pressed="true"], .tool-panel label.radio input:checked + .chip { background: #842657; color: white; }
+.tool-panel .sticker-grid button[aria-pressed="true"]::after { color: white; }
+.tool-panel .sticker-grid button:disabled:not([aria-pressed="true"]) { background: #f2f1f2; }
+.tool-panel .checks > label.preset { padding: 0; }

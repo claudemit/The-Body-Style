@@ -354,19 +354,19 @@ label.check input:checked {
   font-weight: 600;
   color: #584952;
 }
-.animation-row label.preset .pill {
+.tool-panel label.preset .pill {
   background: #f3eaf0;
   color: #53223e;
 }
-.animation-row label.preset input:checked + .pill {
+.tool-panel label.preset input:checked + .pill {
   background: #842657;
   color: #fff;
 }
-.animation-row label.preset input:checked:not(:disabled) + .pill::before {
+.tool-panel label.preset input:checked:not(:disabled) + .pill::before {
   content: "✓";
   margin-right: 4px;
 }
-.animation-row label.preset input:disabled + .pill {
+.tool-panel label.preset input:disabled + .pill {
   opacity: 1;
   color: #786f76;
   background: #f2f1f2;
@@ -611,8 +611,8 @@ button, .upload {
   min-height: 32px;
   padding: 5px 12px;
   line-height: 20px;
-  background: #842657;
-  color: #fff;
+  background: #f3eaf0;
+  color: #53223e;
   font-weight: 600;
 }
 
@@ -873,6 +873,14 @@ footer {
     position: static;
   }
 }
+
+.tool-panel button.mini, .tool-panel .cross-btn, .tool-panel #removeSticker,
+.tool-panel #stickerVisibility[aria-pressed="false"], .tool-panel .glyph-toggle[data-mode="original"],
+.tool-panel .sticker-grid button, .tool-panel label.radio .chip { background: #f3eaf0; color: #53223e; }
+.tool-panel .sticker-grid button[aria-pressed="true"], .tool-panel label.radio input:checked + .chip { background: #842657; color: white; }
+.tool-panel .sticker-grid button[aria-pressed="true"]::after { color: white; }
+.tool-panel .sticker-grid button:disabled:not([aria-pressed="true"]) { background: #f2f1f2; }
+.tool-panel .checks > label.preset { padding: 0; }
 </style>
 </head>
 <body data-tool="text">
@@ -932,8 +940,8 @@ Body 2</textarea>
             </button>
           </div>
           <div class="checks">
-            <label class="check"><input id="uppercase" type="checkbox" checked><span>转大写</span></label>
-            <label class="check"><input id="fitWidth" type="checkbox"><span>适配宽</span></label>
+            <label class="preset"><input id="uppercase" type="checkbox" checked><span class="pill">转大写</span></label>
+            <label class="preset"><input id="fitWidth" type="checkbox"><span class="pill">适配宽</span></label>
             <button type="button" class="mini" id="center">文字居中</button>
             <button type="button" class="mini" id="rotate">旋转90°</button>
           </div>
@@ -964,7 +972,7 @@ Body 2</textarea>
         </div>
 
         <div class="field inspect-group" id="inspectControls">
-          <label class="check inspect-check"><input id="inspectEnable" type="checkbox"><span>字形检查</span></label>
+          <label class="preset inspect-check"><input id="inspectEnable" type="checkbox"><span class="pill">字形检查</span></label>
           <select id="inspect" aria-label="字形检查模式" disabled>
             <option value="paths" selected>排列路径</option>
             <option value="gaps">漏钻与越界</option>
@@ -3810,8 +3818,8 @@ window.createStickerTool = function (onChange) {
       }
     }
     var lines = input.split(/\r?\n/);
-    if (lines.length > 5) {
-      status.textContent = '最多支持 5 行文字。';
+    if (lines.length > maxTextLines) {
+      status.textContent = '最多支持 ' + maxTextLines + ' 行文字。';
       return;
     }
     var font = 220, leading = fontCfg.leading, pad = 40;
@@ -4351,6 +4359,7 @@ window.createStickerTool = function (onChange) {
   });
 
   var wordsEl = $('words');
+  var maxTextLines = 8, lastValidWords = wordsEl.value;
   var caret = null;
   function rememberCaret() { caret = [wordsEl.selectionStart, wordsEl.selectionEnd]; }
   ['input', 'click', 'keyup', 'select', 'blur'].forEach(function (ev) { wordsEl.addEventListener(ev, rememberCaret); });
@@ -4366,6 +4375,7 @@ window.createStickerTool = function (onChange) {
       var maxLen = wordsEl.maxLength > 0 ? wordsEl.maxLength : 100;
       if (wordsEl.value.length - (end - start) + sym.length > maxLen) return;
       wordsEl.value = wordsEl.value.slice(0, start) + sym + wordsEl.value.slice(end);
+      lastValidWords = wordsEl.value;
       var pos = start + sym.length;
       caret = [pos, pos];
       if (active) wordsEl.setSelectionRange(pos, pos);
@@ -4381,6 +4391,12 @@ window.createStickerTool = function (onChange) {
 
   var punctuation = {'。':'.', '、':',', '“':'"', '”':'"', '‘':"'", '’':"'", '【':'[', '】':']', '《':'<', '》':'>', '—':'-', '　':' '};
   function normalizeWords() {
+    if (wordsEl.value.split('\n').length > maxTextLines) {
+      wordsEl.value = lastValidWords;
+      rememberCaret();
+      status.textContent = '最多支持 ' + maxTextLines + ' 行文字。';
+      return;
+    }
     var value = wordsEl.value.replace(/[！-～]/g, function (c) {
       return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
     }).replace(/[。、“”‘’【】《》—　]/g, function (c) { return punctuation[c]; });
@@ -4390,6 +4406,7 @@ window.createStickerTool = function (onChange) {
       wordsEl.setSelectionRange(start, end, direction);
       rememberCaret();
     }
+    lastValidWords = wordsEl.value;
     schedule();
   }
   var composingWords = false;

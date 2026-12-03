@@ -2286,8 +2286,8 @@
       }
     }
     var lines = input.split(/\r?\n/);
-    if (lines.length > 5) {
-      status.textContent = '最多支持 5 行文字。';
+    if (lines.length > maxTextLines) {
+      status.textContent = '最多支持 ' + maxTextLines + ' 行文字。';
       return;
     }
     var font = 220, leading = fontCfg.leading, pad = 40;
@@ -2827,6 +2827,7 @@
   });
 
   var wordsEl = $('words');
+  var maxTextLines = 8, lastValidWords = wordsEl.value;
   var caret = null;
   function rememberCaret() { caret = [wordsEl.selectionStart, wordsEl.selectionEnd]; }
   ['input', 'click', 'keyup', 'select', 'blur'].forEach(function (ev) { wordsEl.addEventListener(ev, rememberCaret); });
@@ -2842,6 +2843,7 @@
       var maxLen = wordsEl.maxLength > 0 ? wordsEl.maxLength : 100;
       if (wordsEl.value.length - (end - start) + sym.length > maxLen) return;
       wordsEl.value = wordsEl.value.slice(0, start) + sym + wordsEl.value.slice(end);
+      lastValidWords = wordsEl.value;
       var pos = start + sym.length;
       caret = [pos, pos];
       if (active) wordsEl.setSelectionRange(pos, pos);
@@ -2857,6 +2859,12 @@
 
   var punctuation = {'。':'.', '、':',', '“':'"', '”':'"', '‘':"'", '’':"'", '【':'[', '】':']', '《':'<', '》':'>', '—':'-', '　':' '};
   function normalizeWords() {
+    if (wordsEl.value.split('\n').length > maxTextLines) {
+      wordsEl.value = lastValidWords;
+      rememberCaret();
+      status.textContent = '最多支持 ' + maxTextLines + ' 行文字。';
+      return;
+    }
     var value = wordsEl.value.replace(/[！-～]/g, function (c) {
       return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
     }).replace(/[。、“”‘’【】《》—　]/g, function (c) { return punctuation[c]; });
@@ -2866,6 +2874,7 @@
       wordsEl.setSelectionRange(start, end, direction);
       rememberCaret();
     }
+    lastValidWords = wordsEl.value;
     schedule();
   }
   var composingWords = false;
