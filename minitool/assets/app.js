@@ -3489,12 +3489,7 @@
     previewAnimation();
   }
   Array.prototype.forEach.call(musicChoices,function (input) {
-    input.onchange = function () {
-      if (input.checked) Array.prototype.forEach.call(musicChoices,function (other) {
-        if (other !== input) other.checked = false;
-      });
-      refreshAnimationPreview();
-    };
+    input.onchange = refreshAnimationPreview;
   });
   ['flashEffect','waveEffect','rollEffect'].forEach(function (id) { $(id).onchange = refreshAnimationPreview; });
 

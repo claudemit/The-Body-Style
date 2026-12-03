@@ -290,6 +290,19 @@ input[type="range"]:disabled { opacity: .5; }
   color: #3a2733;
 }
 
+.cross-bar .cross-btn + .cross-btn { position: relative; }
+.cross-bar .cross-btn + .cross-btn::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 14px;
+  margin-top: -7px;
+  background: #d8c6d1;
+  pointer-events: none;
+}
+
 .cross-ico {
   display: block;
   flex: none;
@@ -346,24 +359,6 @@ label.check input:checked {
   font-size: 13px;
   font-weight: 600;
   color: #584952;
-}
-.tool-panel label.preset .pill {
-  background: #f3eaf0;
-  color: #53223e;
-}
-.tool-panel label.preset input:checked + .pill {
-  background: #842657;
-  color: #fff;
-}
-.tool-panel label.preset input:checked:not(:disabled) + .pill::before {
-  content: "✓";
-  margin-right: 4px;
-}
-.tool-panel label.preset input:disabled + .pill {
-  opacity: 1;
-  color: #786f76;
-  background: #f2f1f2;
-  cursor: default;
 }
 .panel-animation input:disabled,
 .panel-animation input:disabled + span { opacity: .42; cursor: default; }
@@ -867,10 +862,22 @@ footer {
   }
 }
 
-.tool-panel button.mini, .tool-panel .cross-btn, .tool-panel #removeSticker,
-.tool-panel #stickerVisibility[aria-pressed="false"], .tool-panel .glyph-toggle[data-mode="original"],
-.tool-panel .sticker-grid button, .tool-panel label.radio .chip { background: #f3eaf0; color: #53223e; }
-.tool-panel .sticker-grid button[aria-pressed="true"], .tool-panel label.radio input:checked + .chip { background: #842657; color: white; }
-.tool-panel .sticker-grid button[aria-pressed="true"]::after { color: white; }
-.tool-panel .sticker-grid button:disabled:not([aria-pressed="true"]) { background: #f2f1f2; }
-.tool-panel .checks > label.preset { padding: 0; }
+.music-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tool-panel label.preset input[type="radio"] + .pill::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  flex: none;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.tool-panel label.preset input[type="radio"]:checked + .pill::before {
+  background: radial-gradient(circle, currentColor 0, currentColor 2px, transparent 3px);
+}
+.animation-row .check { justify-content: flex-start; }
+.tool-panel button.mini, .tool-panel .cross-btn, #removeSticker, #playAnimation { background: #f3eaf0; color: #53223e; }
+#playAnimation::before { content: "▶"; margin-right: 6px; }
+.sticker-grid { background: #faf5f8; }
+.sticker-grid button[aria-pressed="true"]::after { background: #842657; color: white; padding: 1px 3px; }

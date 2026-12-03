@@ -64,8 +64,8 @@ Body 2</textarea>
             </button>
           </div>
           <div class="checks">
-            <label class="preset"><input id="uppercase" type="checkbox" checked><span class="pill">转大写</span></label>
-            <label class="preset"><input id="fitWidth" type="checkbox"><span class="pill">适配宽</span></label>
+            <label class="check"><input id="uppercase" type="checkbox" checked><span>转大写</span></label>
+            <label class="check"><input id="fitWidth" type="checkbox"><span>适配宽</span></label>
             <button type="button" class="mini" id="center">文字居中</button>
             <button type="button" class="mini" id="rotate">旋转90°</button>
           </div>
@@ -96,7 +96,7 @@ Body 2</textarea>
         </div>
 
         <div class="field inspect-group" id="inspectControls">
-          <label class="preset inspect-check"><input id="inspectEnable" type="checkbox"><span class="pill">字形检查</span></label>
+          <label class="check inspect-check"><input id="inspectEnable" type="checkbox"><span>字形检查</span></label>
           <select id="inspect" aria-label="字形检查模式" disabled>
             <option value="paths" selected>排列路径</option>
             <option value="gaps">漏钻与越界</option>
@@ -122,22 +122,23 @@ Body 2</textarea>
         <button type="button" id="playAnimation" disabled>预览动画</button>
         <div class="animation-row" role="group" aria-label="配乐">
           <span>配乐</span>
-          <div class="presets">
-            <label class="preset"><input type="checkbox" name="music" value="1" checked><span class="pill">旋律</span></label>
-            <label class="preset"><input type="checkbox" name="music" value="2"><span class="pill">律动</span></label>
+          <div class="presets music-choices">
+            <label class="preset"><input type="radio" name="music" value="none"><span class="pill">无配乐</span></label>
+            <label class="preset"><input type="radio" name="music" value="1" checked><span class="pill">旋律</span></label>
+            <label class="preset"><input type="radio" name="music" value="2"><span class="pill">律动</span></label>
           </div>
         </div>
         <div class="animation-row" role="group" aria-labelledby="stickerAnimationTitle">
           <span id="stickerAnimationTitle">贴纸动画</span>
           <div class="presets">
-            <label class="preset"><input type="checkbox" id="flashEffect" checked><span class="pill">随机闪现</span></label>
+            <label class="check"><input type="checkbox" id="flashEffect" checked><span>随机闪现</span></label>
           </div>
         </div>
         <div class="animation-row" role="group" aria-labelledby="textAnimationTitle">
           <span id="textAnimationTitle">文字动画</span>
           <div class="presets">
-            <label class="preset"><input type="checkbox" id="waveEffect" checked><span class="pill">水钻闪耀</span></label>
-            <label class="preset"><input type="checkbox" id="rollEffect" checked disabled><span class="pill">字画滚动</span></label>
+            <label class="check"><input type="checkbox" id="waveEffect" checked><span>水钻闪耀</span></label>
+            <label class="check"><input type="checkbox" id="rollEffect" checked disabled><span>字画滚动</span></label>
           </div>
         </div>
       </div>

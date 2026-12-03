@@ -297,6 +297,19 @@ input[type="range"]:disabled { opacity: .5; }
   color: #3a2733;
 }
 
+.cross-bar .cross-btn + .cross-btn { position: relative; }
+.cross-bar .cross-btn + .cross-btn::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 14px;
+  margin-top: -7px;
+  background: #d8c6d1;
+  pointer-events: none;
+}
+
 .cross-ico {
   display: block;
   flex: none;
@@ -353,24 +366,6 @@ label.check input:checked {
   font-size: 13px;
   font-weight: 600;
   color: #584952;
-}
-.tool-panel label.preset .pill {
-  background: #f3eaf0;
-  color: #53223e;
-}
-.tool-panel label.preset input:checked + .pill {
-  background: #842657;
-  color: #fff;
-}
-.tool-panel label.preset input:checked:not(:disabled) + .pill::before {
-  content: "✓";
-  margin-right: 4px;
-}
-.tool-panel label.preset input:disabled + .pill {
-  opacity: 1;
-  color: #786f76;
-  background: #f2f1f2;
-  cursor: default;
 }
 .panel-animation input:disabled,
 .panel-animation input:disabled + span { opacity: .42; cursor: default; }
@@ -874,13 +869,25 @@ footer {
   }
 }
 
-.tool-panel button.mini, .tool-panel .cross-btn, .tool-panel #removeSticker,
-.tool-panel #stickerVisibility[aria-pressed="false"], .tool-panel .glyph-toggle[data-mode="original"],
-.tool-panel .sticker-grid button, .tool-panel label.radio .chip { background: #f3eaf0; color: #53223e; }
-.tool-panel .sticker-grid button[aria-pressed="true"], .tool-panel label.radio input:checked + .chip { background: #842657; color: white; }
-.tool-panel .sticker-grid button[aria-pressed="true"]::after { color: white; }
-.tool-panel .sticker-grid button:disabled:not([aria-pressed="true"]) { background: #f2f1f2; }
-.tool-panel .checks > label.preset { padding: 0; }
+.music-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tool-panel label.preset input[type="radio"] + .pill::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  flex: none;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.tool-panel label.preset input[type="radio"]:checked + .pill::before {
+  background: radial-gradient(circle, currentColor 0, currentColor 2px, transparent 3px);
+}
+.animation-row .check { justify-content: flex-start; }
+.tool-panel button.mini, .tool-panel .cross-btn, #removeSticker, #playAnimation { background: #f3eaf0; color: #53223e; }
+#playAnimation::before { content: "▶"; margin-right: 6px; }
+.sticker-grid { background: #faf5f8; }
+.sticker-grid button[aria-pressed="true"]::after { background: #842657; color: white; padding: 1px 3px; }
 </style>
 </head>
 <body data-tool="text">
@@ -940,8 +947,8 @@ Body 2</textarea>
             </button>
           </div>
           <div class="checks">
-            <label class="preset"><input id="uppercase" type="checkbox" checked><span class="pill">转大写</span></label>
-            <label class="preset"><input id="fitWidth" type="checkbox"><span class="pill">适配宽</span></label>
+            <label class="check"><input id="uppercase" type="checkbox" checked><span>转大写</span></label>
+            <label class="check"><input id="fitWidth" type="checkbox"><span>适配宽</span></label>
             <button type="button" class="mini" id="center">文字居中</button>
             <button type="button" class="mini" id="rotate">旋转90°</button>
           </div>
@@ -972,7 +979,7 @@ Body 2</textarea>
         </div>
 
         <div class="field inspect-group" id="inspectControls">
-          <label class="preset inspect-check"><input id="inspectEnable" type="checkbox"><span class="pill">字形检查</span></label>
+          <label class="check inspect-check"><input id="inspectEnable" type="checkbox"><span>字形检查</span></label>
           <select id="inspect" aria-label="字形检查模式" disabled>
             <option value="paths" selected>排列路径</option>
             <option value="gaps">漏钻与越界</option>
@@ -998,22 +1005,23 @@ Body 2</textarea>
         <button type="button" id="playAnimation" disabled>预览动画</button>
         <div class="animation-row" role="group" aria-label="配乐">
           <span>配乐</span>
-          <div class="presets">
-            <label class="preset"><input type="checkbox" name="music" value="1" checked><span class="pill">旋律</span></label>
-            <label class="preset"><input type="checkbox" name="music" value="2"><span class="pill">律动</span></label>
+          <div class="presets music-choices">
+            <label class="preset"><input type="radio" name="music" value="none"><span class="pill">无配乐</span></label>
+            <label class="preset"><input type="radio" name="music" value="1" checked><span class="pill">旋律</span></label>
+            <label class="preset"><input type="radio" name="music" value="2"><span class="pill">律动</span></label>
           </div>
         </div>
         <div class="animation-row" role="group" aria-labelledby="stickerAnimationTitle">
           <span id="stickerAnimationTitle">贴纸动画</span>
           <div class="presets">
-            <label class="preset"><input type="checkbox" id="flashEffect" checked><span class="pill">随机闪现</span></label>
+            <label class="check"><input type="checkbox" id="flashEffect" checked><span>随机闪现</span></label>
           </div>
         </div>
         <div class="animation-row" role="group" aria-labelledby="textAnimationTitle">
           <span id="textAnimationTitle">文字动画</span>
           <div class="presets">
-            <label class="preset"><input type="checkbox" id="waveEffect" checked><span class="pill">水钻闪耀</span></label>
-            <label class="preset"><input type="checkbox" id="rollEffect" checked disabled><span class="pill">字画滚动</span></label>
+            <label class="check"><input type="checkbox" id="waveEffect" checked><span>水钻闪耀</span></label>
+            <label class="check"><input type="checkbox" id="rollEffect" checked disabled><span>字画滚动</span></label>
           </div>
         </div>
       </div>
@@ -5021,12 +5029,7 @@ window.createStickerTool = function (onChange) {
     previewAnimation();
   }
   Array.prototype.forEach.call(musicChoices,function (input) {
-    input.onchange = function () {
-      if (input.checked) Array.prototype.forEach.call(musicChoices,function (other) {
-        if (other !== input) other.checked = false;
-      });
-      refreshAnimationPreview();
-    };
+    input.onchange = refreshAnimationPreview;
   });
   ['flashEffect','waveEffect','rollEffect'].forEach(function (id) { $(id).onchange = refreshAnimationPreview; });
 
