@@ -3455,7 +3455,7 @@
       previewMusic.loop = true;
       await previewMusic.play();
     } catch (err) {
-      if (version === previewAudioVersion) $('playAnimation').textContent = '配乐未播放，点此重试';
+      if (version === previewAudioVersion) $('animationStatus').textContent = '配乐未播放，请点「重新预览」重试。';
     }
   }
   function previewAnimation() {
@@ -3463,6 +3463,7 @@
     stopAnimation();
     var animation = createAnimation(), start = performance.now();
     $('playAnimation').textContent = '重新预览';
+    $('animationStatus').textContent = '';
     if (animation.music) playPreviewMusic(animation.music);
     function tick(now) {
       var progress = (now-start)/animation.duration;

@@ -23,7 +23,12 @@
       <section class="stage" id="stage">
         <div class="preview-frame">
           <canvas id="preview" aria-label="合成预览，可拖动文字与缩放字号"></canvas>
-          <small id="stickerStatus" role="status"></small>
+          <div class="canvas-hints">
+            <small id="fileStatus" role="status"></small>
+            <small id="status" role="status">正在准备画布…</small>
+            <small id="stickerStatus" role="status"></small>
+            <small id="animationStatus" role="status"></small>
+          </div>
         </div>
       </section>
     </div>
@@ -34,8 +39,6 @@
         <button type="button" data-mobile-tool="animation" aria-pressed="false"><span>动画</span></button>
         <button type="button" data-mobile-tool="photo" aria-pressed="false"><span>滤镜</span></button>
       </nav>
-      <small id="fileStatus" role="status"></small>
-      <small id="status" role="status">正在准备画布…</small>
       <div class="tool-panel panel-text">
         <div class="field">
           <div class="text-input-row"><textarea id="words" rows="3" maxlength="100" spellcheck="false" autocapitalize="characters" aria-label="文字">The

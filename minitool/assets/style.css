@@ -120,11 +120,17 @@ h1 {
 
 .stage.is-portrait .preview-frame { height: 100%; }
 
-#stickerStatus {
+.canvas-hints {
   position: absolute;
   bottom: 6px;
   left: 6px;
   max-width: calc(100% - 12px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.canvas-hints small {
   padding: 3px 6px;
   color: #fff;
   background: rgba(0,0,0,.72);
@@ -651,8 +657,8 @@ small {
 
 body:not([data-tool="text"]) #status,
 body:not([data-tool="stickers"]) #stickerStatus,
-#stickerStatus:empty,
-#fileStatus:empty {
+body:not([data-tool="animation"]) #animationStatus,
+.canvas-hints small:empty {
   display: none;
 }
 
