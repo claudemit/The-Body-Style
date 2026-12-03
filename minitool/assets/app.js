@@ -3284,8 +3284,8 @@
     var rollReady = solidLayout && solidLayout.items.some(isRollGlyph) && stickers.glyphArt().length;
     $('flashEffect').disabled = !stickers.canDrawWithoutText();
     var flash = !$('flashEffect').disabled && $('flashEffect').checked;
-    var canPlay = !saveBtn.disabled && (flash ||
-      specific.checked && (original ? rollReady : stoneLayout && stoneLayout.stones.length));
+    var textReady = specific.checked && (original ? rollReady : stoneLayout && stoneLayout.stones.length);
+    var canPlay = textReady || (flash && stickers.ready());
     publishVideo.disabled = $('playAnimation').disabled = !canPlay;
   }
 
@@ -3365,9 +3365,9 @@
     var stickerDuration = flash ? 1000 : 0;
     var duration = stickerDuration + textDuration;
     return {canvas:frame,ctx:g,duration:duration,stickerDuration:stickerDuration,render:function (progress) {
-      var elapsed = progress*duration;
+      var elapsed = Math.max(0, Math.min(1, progress)) * duration;
       var textProgress = textDuration ? Math.max(0,Math.min(1,(elapsed-stickerDuration)/textDuration)) : 1;
-      var stickerProgress = elapsed < stickerDuration ? elapsed/stickerDuration : undefined;
+      var stickerProgress = flash && elapsed < stickerDuration ? elapsed/stickerDuration : undefined;
       g.drawImage(back,0,0);
       if (box) {
         g.save(); g.translate(box.x,box.y); g.rotate(-turns*Math.PI/2);
