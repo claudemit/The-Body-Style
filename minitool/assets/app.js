@@ -110,8 +110,9 @@
   for (var db = 0; db < dockBtns.length; db++) {
     dockBtns[db].addEventListener('click', function () {
       var tool = this.getAttribute('data-mobile-tool');
+      var enteringAnimation = tool === 'animation' && document.body.getAttribute('data-tool') !== tool;
       setActiveTool(tool);
-      if (tool === 'animation') previewAnimation();
+      if (tool === 'animation') previewAnimation(enteringAnimation);
     });
   }
 
@@ -399,12 +400,13 @@
   var solidLayout = null;
   var center = [0.5, 0.5];
   var fontSize = 21;
-  var SIZE_MIN = 15, SIZE_MAX = 85;
+  var SIZE_MIN = 8, SIZE_MAX = 85;
   var turns = 0;
   var drag = null;
   var pinch = null;
   var queued = 0;
   var ready = false;
+  var pendingAutoPreview = 'startup';
   var uploadVersion = 0;
   var TAU = Math.PI * 2;
 
@@ -1115,7 +1117,7 @@
     ];
   }
 
-  function renderStones(targetCtx, layout, scale, offsetX, offsetY, exact, minDim, sceneCtx, wave) {
+  function renderStones(targetCtx, layout, scale, offsetX, offsetY, exact, minDim, sceneCtx, wave, beatAge, drumBeat) {
     if (!layout || !layout.stones.length) return;
     var isRainbow = layout.colorMode === 'rainbow';
     var isClear = layout.colorMode === 'clear';
@@ -1197,6 +1199,11 @@
           targetCtx.drawImage(sheet, col * cell, row * cell, cell, cell, dx, dy, actualSize, actualSize);
         }
         var age = wave === undefined ? -1 : wave-s.sparkleStart;
+        if (beatAge !== undefined) {
+          // Sweep the highlight across the contours within each musical accent.
+          age = drumBeat ? (beatAge + 90)/1500 :
+            (beatAge - (s.sparkleStart-.26)*680 + 22)/3100;
+        }
         if (age > 0 && age < .12) {
           var gleam = Math.sin(age/.12*Math.PI);
           targetCtx.fillStyle = 'rgba(255,250,245,'+(gleam*.72)+')';
@@ -2125,14 +2132,22 @@
     targetCtx.textAlign = 'left';
     for (var i = 0; i < layout.items.length; i++) {
       var it = layout.items[i];
-      if (roll && roll.letters[i]) {
-        var letter = roll.letters[i];
-        var age = roll.progress - letter.start;
-        if (age >= 0 && age < .32) {
-          var artHeight = letter.width*letter.art.ratio;
-          targetCtx.drawImage(coloredRollArt(letter,layout,colorMode),letter.cx-letter.width/2,letter.cy-artHeight/2,letter.width,artHeight);
-          continue;
+      var letter = roll && roll.letters[i];
+      var showing = false;
+      if (roll && roll.introDuration) {
+        if (!roll.finished && (!letter || roll.introProgress < letter.introAt)) continue;
+        if (letter && !roll.finished) {
+          showing = roll.drumBeat ? roll.activeBeat < letter.restoreBeat ||
+            roll.beatAge >= letter.flashDuration : roll.elapsed < letter.restoreAt;
         }
+      } else if (letter) {
+        var age = roll.progress-letter.start;
+        showing = age >= 0 && age < .32;
+      }
+      if (showing) {
+        var artHeight = letter.width*letter.art.ratio;
+        targetCtx.drawImage(coloredRollArt(letter,layout,colorMode),letter.cx-letter.width/2,letter.cy-artHeight/2,letter.width,artHeight);
+        continue;
       }
       var cg = customGlyphs[it.c];
       if (cg) cg.draw(targetCtx, it.x, it.y);
@@ -2755,6 +2770,7 @@
       bg.addColorStop(0, '#221d26'); bg.addColorStop(0.6, '#131219'); bg.addColorStop(1, '#09090c');
       ctx.fillStyle = bg; ctx.fillRect(0, 0, 900, 700);
     }
+    stickers.paint(ctx, canvas.width, canvas.height, !exporting);
     var box = geometry();
     if (box) {
       ctx.save(); ctx.translate(box.x, box.y);
@@ -2770,7 +2786,6 @@
       }
       ctx.restore();
     }
-    stickers.paint(ctx, canvas.width, canvas.height, !exporting);
     saveBtn.disabled = (!box && !stickers.canDrawWithoutText()) || !stickers.ready();
     updateAnimationControls();
   }
@@ -2782,6 +2797,11 @@
       var pitch = 5 * 1.5 * currentPitchSpacing();
       inspectGlyph(pitch);
       draw(false);
+      if (pendingAutoPreview && ready && document.readyState === 'complete') {
+        var withMusic = pendingAutoPreview === 'upload';
+        pendingAutoPreview = null;
+        if (document.body.getAttribute('data-tool') === 'animation') previewAnimation(withMusic);
+      }
     });
   }
 
@@ -2798,6 +2818,7 @@
   $('photo').addEventListener('change', async function (e) {
     var file = e.target.files && e.target.files[0];
     if (!file) return;
+    var previewAfterUpload = document.body.getAttribute('data-tool') === 'animation';
     fileStatus.textContent = '';
     var version = ++uploadVersion;
     var url = URL.createObjectURL(file);
@@ -2817,6 +2838,7 @@
       $('ev').value = '0';
       $('hue').value = '0';
       updatePhotoControls();
+      if (previewAfterUpload) pendingAutoPreview = 'upload';
       schedule();
     } catch (err) {
       if (version === uploadVersion) fileStatus.textContent = '无法读取此图片，请尝试 JPG、PNG 或 WebP。';
@@ -3182,6 +3204,7 @@
         bg.addColorStop(0, '#221d26'); bg.addColorStop(0.6, '#131219'); bg.addColorStop(1, '#09090c');
         og.fillStyle = bg; og.fillRect(0, 0, out.width, out.height);
       }
+      stickers.paint(og, out.width, out.height);
       var box = geometry(out.width, out.height);
       if (box) {
         og.save();
@@ -3194,7 +3217,6 @@
         else og.drawImage(layer, -box.w / 2, -box.h / 2, box.w, box.h);
         og.restore();
       }
-      stickers.paint(og, out.width, out.height);
       exportCanvas = out;
       var previewMime = photo ? 'image/jpeg' : 'image/png';
       var previewQuality = photo ? 0.92 : undefined;
@@ -3331,6 +3353,79 @@
     publishVideo.disabled = $('playAnimation').disabled = !canPlay;
   }
 
+  // Accent positions in milliseconds from the start of each bundled recording.
+  var textMusicAccents = {
+    1:[60,1040,2070,3100],
+    2:[30,720,1450,2170,2880,3610]
+  };
+  var melodyRollAccents = [1040,1660,2410,3100];
+  var rhythmWavePickup = 1110;
+
+  function scheduleMusicGlyphs(glyphRun, items, accents, stickerDuration, drumBeat) {
+    var rows = new Map();
+    glyphRun.letters.forEach(function (letter,index) {
+      var baseline = items[index].y;
+      if (!rows.has(baseline)) rows.set(baseline,[]);
+      if (letter) rows.get(baseline).push(letter);
+    });
+    var lines = Array.from(rows.values());
+    var groupCount = lines.length >= 5 ? Math.ceil(lines.length/3) : 1;
+    var groups = [];
+    var firstLine = 0;
+    for (var groupIndex=0;groupIndex<groupCount;groupIndex++) {
+      var lineCount = Math.ceil((lines.length-firstLine)/(groupCount-groupIndex));
+      var endLine = firstLine+lineCount;
+      groups.push([].concat.apply([],lines.slice(firstLine,endLine)));
+      firstLine = endLine;
+    }
+    var longest = Math.max.apply(null,groups.map(function (group) { return group.length; }));
+    var lastBeat = accents.length-1;
+    glyphRun.introDuration = (accents[0]-stickerDuration)*.85;
+    glyphRun.drumBeat = drumBeat;
+    // Derive the variation from the text so preview and export play the same sequence.
+    var seed = items.reduce(function (hash,item) {
+      return Math.imul(hash,31)+item.c.charCodeAt(0);
+    },0) >>> 0;
+    groups.forEach(function (group,groupIndex) {
+      var jitter = stoneHash(seed,group.length,groupIndex)%101/100;
+      var pace = groupCount > 1 ? (groupIndex/(groupCount-1)-.5)*1.15 + (jitter-.5)*.28 : 0;
+      group.forEach(function (letter,index) {
+        var fraction = index/Math.max(1,longest-1);
+        letter.introAt = (index+1+pace*index*(1-fraction))/longest;
+      });
+      if (!drumBeat) {
+        group.forEach(function (letter,index) {
+          var fraction = index/Math.max(1,group.length-1);
+          var position = (fraction+pace*fraction*(1-fraction))*lastBeat;
+          var beat = Math.floor(position);
+          var next = accents[Math.min(beat+1,lastBeat)];
+          letter.restoreAt = accents[beat]+(next-accents[beat])*(position-beat);
+        });
+        return;
+      }
+      // Start with the group leader, a neighboring pair and a gap when space allows.
+      var priority = [0,1].slice(0,group.length);
+      if (group.length >= 4) {
+        var jump = 3+stoneHash(seed,groupIndex,2)%(group.length-3);
+        priority = [0,stoneHash(seed,groupIndex,3)%2 ? 1 : jump-1,jump];
+      }
+      var rest = group.map(function (_,index) { return index; }).filter(function (index) {
+        return priority.indexOf(index) === -1;
+      });
+      rest.sort(function (a,b) {
+        return stoneHash(seed,groupIndex,a+4)-stoneHash(seed,groupIndex,b+4) || a-b;
+      });
+      var firstCount = Math.min(3,priority.length,Math.max(1,group.length-1));
+      var remaining = group.length-firstCount;
+      var flashDuration = groupCount > 1 ? 200+groupIndex*40+Math.round(jitter*20) : 240;
+      priority.concat(rest).forEach(function (letterIndex,index) {
+        var letter = group[letterIndex];
+        letter.restoreBeat = index < firstCount ? 1 : 1+Math.ceil((index-firstCount+1)*lastBeat/remaining);
+        letter.flashDuration = flashDuration;
+      });
+    });
+  }
+
   function createAnimation(exporting) {
     var frame = document.createElement('canvas');
     var sourceW = photo ? photo.naturalWidth : canvas.width;
@@ -3411,24 +3506,65 @@
       textDuration = textDuration ? music.duration - stickerDuration : 0;
       duration = music.duration;
     }
+    var trackId = music && document.querySelector('input[name="music"]:checked').value;
+    var drumBeat = trackId === '2';
+    var accents = textDuration && trackId ?
+      (hasRoll && trackId === '1' ? melodyRollAccents : textMusicAccents[trackId]) : null;
+    if (accents) {
+      var introMin = hasRoll ? 400 : 0;
+      accents = accents.filter(function (time) { return time >= stickerDuration+introMin; });
+      // Use the pickup after the sticker intro instead of waiting for the next kick.
+      if (flash && hasWave && drumBeat && rhythmWavePickup >= stickerDuration &&
+          rhythmWavePickup < accents[0]) {
+        accents.unshift(rhythmWavePickup);
+      }
+      if (hasRoll && accents.length) {
+        scheduleMusicGlyphs(glyphRun,items,accents,stickerDuration,drumBeat);
+      }
+    }
     return {canvas:frame,ctx:g,duration:duration,music:music && music.audio,stickerDuration:stickerDuration,render:function (progress) {
       var elapsed = Math.max(0, Math.min(1, progress)) * duration;
       var textProgress = textDuration ? Math.max(0,Math.min(1,(elapsed-stickerDuration)/textDuration)) : 1;
+      var beatAge;
+      if (accents && accents.length) {
+        beatAge = -1000;
+        var beat = 0;
+        var lead = drumBeat && hasWave ? 90 : 0;
+        while (beat < accents.length && Math.max(stickerDuration,accents[beat]-lead) <= elapsed) beat++;
+        if (beat) beatAge = elapsed-accents[beat-1];
+        if (glyphRun && glyphRun.introDuration) {
+          glyphRun.introProgress = (elapsed-stickerDuration)/glyphRun.introDuration;
+          glyphRun.elapsed = elapsed;
+          glyphRun.finished = beat === accents.length;
+          glyphRun.activeBeat = beat;
+          glyphRun.beatAge = beatAge;
+        }
+        if (drumBeat && hasWave) {
+          // Build each contour into the kick so the stones are in place at its peak.
+          textProgress = 0;
+          if (beat > 2) textProgress = 1;
+          else if (beat) {
+            var revealStart = Math.max(stickerDuration,accents[beat-1]-lead);
+            var revealDuration = Math.max(1,accents[beat-1]-revealStart);
+            textProgress = (beat-1)*.12 + .121*Math.min(1,(elapsed-revealStart)/revealDuration);
+          }
+        }
+      }
       var stickerProgress = flash && elapsed < stickerDuration ? elapsed/stickerDuration : undefined;
       g.drawImage(back,0,0);
+      stickers.paint(g,w,h,false,stickerProgress,stickerDuration);
       if (box) {
         g.save(); g.translate(box.x,box.y); g.rotate(-turns*Math.PI/2);
         if (glyphRun) glyphRun.progress = textProgress;
         if (original) renderSolidGlyph(g,solidLayout,box.scale,-box.w/2,-box.h/2,selectedColor(),glyphRun);
         else renderStones(g,stoneLayout,box.scale,-box.w/2,-box.h/2,false,Math.min(w,h),scene,
-          hasWave ? textProgress : undefined);
+          hasWave ? textProgress : undefined,beatAge,drumBeat);
         g.restore();
       }
-      stickers.paint(g,w,h,false,stickerProgress,stickerDuration);
     }};
   }
 
-  async function playPreviewMusic(encoded) {
+  async function playPreviewMusic(encoded,onStart) {
     var version = previewAudioVersion;
     var AudioEngine = window.AudioContext || window.webkitAudioContext;
     if (AudioEngine) {
@@ -3440,43 +3576,63 @@
           engine.decodeAudioData(bytes.buffer,resolve,reject);
         });
         if (version !== previewAudioVersion) return;
+        if (!playback) {
+          previewAudioContext = null;
+          engine.close().catch(function () {});
+          return;
+        }
         var source = engine.createBufferSource();
         source.buffer = track;
-        source.loop = true;
+        source.onended = function () {
+          if (previewAudioContext !== engine) return;
+          previewAudioContext = null;
+          engine.close().catch(function () {});
+        };
         source.connect(engine.destination);
         source.start();
+        onStart();
         return;
       } catch (err) {
-        if (version !== previewAudioVersion) return;
+        if (version !== previewAudioVersion || !playback) return;
       }
     }
     try {
-      previewMusic = new Audio('data:audio/mp4;base64,' + encoded);
-      previewMusic.loop = true;
-      await previewMusic.play();
+      var music = previewMusic = new Audio('data:audio/mp4;base64,' + encoded);
+      music.onended = function () {
+        if (previewMusic === music) previewMusic = null;
+      };
+      await music.play();
+      if (version === previewAudioVersion) onStart();
     } catch (err) {
       if (version === previewAudioVersion) $('animationStatus').textContent = '配乐未播放，请点「重新预览」重试。';
     }
   }
-  function previewAnimation() {
-    if ($('playAnimation').disabled) return;
+  function previewAnimation(withMusic) {
+    if (!ready || $('playAnimation').disabled) return;
+    pendingAutoPreview = null;
     stopAnimation();
     var animation = createAnimation(), start = performance.now();
+    var playMusic = withMusic === true && animation.music;
     $('playAnimation').textContent = '重新预览';
     $('animationStatus').textContent = '';
-    if (animation.music) playPreviewMusic(animation.music);
     function tick(now) {
       var progress = (now-start)/animation.duration;
-      if (progress >= 1 && !animation.music) { draw(false); return; }
+      if (progress >= 1 && !playMusic) { draw(false); return; }
       if (progress >= 1) progress = 1;
       animation.render(progress);
       ctx.drawImage(animation.canvas,0,0,canvas.width,canvas.height);
-      if (progress === 1) return;
+      if (progress === 1) {
+        playback = 0;
+        return;
+      }
       playback = requestAnimationFrame(tick);
     }
     playback = requestAnimationFrame(tick);
+    if (playMusic) playPreviewMusic(playMusic,function () { start = performance.now(); });
   }
-  $('playAnimation').onclick = previewAnimation;
+  $('playAnimation').onclick = function () {
+    previewAnimation(true);
+  };
   document.addEventListener('visibilitychange',function () {
     if (document.hidden) stopAnimation();
   });
@@ -3484,15 +3640,10 @@
     var selected = document.querySelector('input[name="music"]:checked');
     return selected && window.animationMusicData[selected.value];
   }
-  var musicChoices = document.querySelectorAll('input[name="music"]');
-  function refreshAnimationPreview() {
+  document.querySelector('.panel-animation').addEventListener('change', function () {
     draw(false);
-    previewAnimation();
-  }
-  Array.prototype.forEach.call(musicChoices,function (input) {
-    input.onchange = refreshAnimationPreview;
+    previewAnimation(true);
   });
-  ['flashEffect','waveEffect','rollEffect'].forEach(function (id) { $(id).onchange = refreshAnimationPreview; });
 
   async function recordVideo(animation, mime) {
     var audio, source, destination;
@@ -3600,6 +3751,9 @@
   var stickers = window.createStickerTool(function () { draw(false); updateStatusText(); });
   draw(false);
   applyCapsuleSafeArea();
+  window.addEventListener('load', function () {
+    if (ready && pendingAutoPreview) schedule();
+  });
 
   function finishBoot() {
     if (ready) return;
