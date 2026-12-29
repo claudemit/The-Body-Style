@@ -508,6 +508,19 @@ label.preset input {
   font: inherit;
 }
 
+@font-face {
+  font-family: VintageGothicInline;
+  src: url(./vintage-gothic-inline.woff) format("woff");
+  font-display: swap;
+}
+
+.presets.font-options { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.font-pill-vintage {
+  font-family: VintageGothicInline, Georgia, serif;
+  font-size: 14px;
+  padding: 4px 1px;
+}
+
 .font-pill-ol {
   font-family: OldLondon, Georgia, serif;
   font-size: 15px;
@@ -887,3 +900,32 @@ footer {
 #playAnimation::before { content: "▶"; margin-right: 6px; }
 .sticker-grid { background: #faf5f8; }
 .sticker-grid button[aria-pressed="true"]::after { background: #842657; color: white; padding: 1px 3px; }
+
+.command-bar #save[hidden] { display:none; }
+.command-bar.publish-bar { grid-template-columns:1fr 1fr; }
+#bodySheet { padding:0; align-items:flex-end; background:rgba(30,15,27,.38); }
+.body-card {
+  width:100%; max-width:540px; max-height:92vh; overflow:auto;
+  background:white; padding:16px; padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  color:#381e30; font-size:14px; text-align:left;
+}
+.body-card header {display:flex; align-items:center; justify-content:space-between; padding-bottom:10px; border-bottom:1px solid #efdee7;}
+.body-card strong {font-size:20px; color:#842657;}
+.body-card button:not(.primary) {background:#f5edf2; color:#59233f;}
+.body-card button {min-height:38px; padding:6px 10px; font-size:14px; white-space:nowrap;}
+#bodyClose {min-height:32px; padding:4px 0 4px 16px; background:transparent; border:0;}
+.body-options {display:grid; grid-template-columns:30% 1fr; grid-gap:12px; margin:14px 0;}
+#bodyThumb {width:100%;height:108px;object-fit:contain;background:#19151e;}
+#bodyFormats,.body-card footer {display:grid;grid-template-columns:1fr 1fr;grid-gap:5px;margin-top:7px;}
+#bodyFormats button {padding:4px 0;}
+#bodyFormats [aria-pressed="true"] {background:#842657;color:white;font-weight:600;}
+#bodyFormats [aria-pressed="true"]::before {content:"✓ ";}
+#noteTitle,#noteContent {display:block;box-sizing:border-box;width:100%;padding:10px;background:#f8f4f6;border:0;color:#331929;font:inherit;line-height:1.5;margin:8px 0;}
+#noteContent {height:78px; resize:vertical;}
+#bodyStatus {color:#842657;font-size:12px;}
+/* Match the right format column after the 30% thumbnail and 12px + 5px gaps. */
+.body-card footer {grid-template-columns:1fr calc(35% - 8.5px);margin-top:14px;}
+.body-card footer button {min-height:45px;font-weight:600;}
+@media(min-width:700px){#bodySheet{align-items:center;}}
+#publishVideo:focus, #bodySheet button:focus { outline:none; box-shadow:none; }
+#publishVideo:focus-visible, #bodySheet button:focus-visible { text-decoration:underline; }

@@ -16,8 +16,8 @@
         </div>
         <div class="command-bar">
           <label class="upload primary" id="uploadBtn">上传图片<input type="file" id="photo" accept="image/*" aria-label="上传图片"></label>
-          <button type="button" id="save" disabled>导出图片</button>
-          <button type="button" id="publishVideo" disabled>发布视频</button>
+          <button type="button" id="save" hidden disabled>导出图片</button>
+          <button type="button" id="publishVideo" disabled>发布body!</button>
         </div>
       </header>
       <section class="stage" id="stage">
@@ -76,8 +76,9 @@ Body 2</textarea>
 
         <div class="font-row">
           <fieldset class="field font-group" aria-label="字体">
-            <div class="presets">
+            <div class="presets font-options">
               <label class="preset"><input type="radio" name="font" value="OldLondon" checked><span class="pill font-pill-ol">Old London</span></label>
+              <label class="preset" title="Vintage Gothic Inline"><input type="radio" name="font" value="VintageGothicInline" aria-label="Vintage Gothic Inline"><span class="pill font-pill-vintage">Vintage</span></label>
               <label class="preset"><input type="radio" name="font" value="PirataOne"><span class="pill font-pill-po">Pirata One</span></label>
             </div>
           </fieldset>
@@ -176,6 +177,26 @@ Body 2</textarea>
     </div>
   </div>
 
+  <div id="bodySheet" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="bodyHeading" hidden>
+    <section class="body-card">
+      <header><strong id="bodyHeading">发布body!</strong><button id="bodyClose">关闭</button></header>
+      <div class="body-options">
+        <canvas id="bodyThumb" aria-label="作品封面"></canvas>
+        <div>导出格式
+          <div id="bodyFormats" role="group" aria-label="导出格式">
+            <button value="image">高清静图</button><button value="gif">动态 GIF</button>
+            <button value="video">视频 MP4</button><button value="livePhoto">实况图</button>
+          </div>
+        </div>
+      </div>
+      <input id="noteTitle" aria-label="笔记标题" maxlength="20" placeholder="填写笔记标题" value="今天的 Body Style">
+      <textarea id="noteContent" aria-label="笔记正文" maxlength="1000" placeholder="写下你的灵感，添加话题">给照片加一点闪耀 ✦&#10;#TheBodyStyle #我的穿搭 #sisters</textarea>
+      <div id="bodyStatus" role="status"></div>
+      <footer><button id="bodyPost" class="primary">发笔记！</button><button id="bodySave">存相册</button></footer>
+    </section>
+  </div>
+
+  <script defer src="./assets/gifenc.js"></script>
   <script defer src="./assets/strokes.js"></script>
   <script defer src="./assets/stickers.js"></script>
   <script defer src="./assets/music-data.js"></script>

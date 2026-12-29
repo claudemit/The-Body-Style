@@ -13,7 +13,8 @@ def data_url(path, mime):
     return "data:" + mime + ";base64," + base64.b64encode(path.read_bytes()).decode()
 
 
-html = (source / "index.html").read_text("utf-8").replace(">发布视频</button>", ">导出实况图</button>")
+html = (source / "index.html").read_text("utf-8").replace(">发布body!</button>", ">导出实况图</button>").replace('id="save" hidden', 'id="save"')
+html = re.sub(r'  <div id="bodySheet".*?gifenc.js"></script>', '', html, flags=re.S)
 css = (assets / "style.css").read_text("utf-8")
 css = re.sub(r"url\(\./([\w-]+\.woff)\)", lambda m: "url(" + data_url(assets / m[1], "font/woff") + ")", css)
 html = html.replace('<link rel="stylesheet" href="./assets/style.css">', "<style>" + css + "</style>")
