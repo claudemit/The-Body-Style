@@ -112,20 +112,22 @@
     }
     return {track:track,data:data.subarray(8)};
   }
-  function movie(frames,w,h,duration,params,music) {
+  function movie(frames,w,h,duration,params,music,timeline) {
     var ftyp=box('ftyp',text('isom'),u32(512),text('isomiso2avc1mp41'));
     var sizes=frames.map(function (f) { return f.size; });
     var matrix=u32(65536,0,0,0,65536,0,0,0,1073741824), zero=u32(0);
     var mvhd=box('mvhd',u32(0,0,0,1000,duration,65536),u16(256,0),u32(0,0),matrix,new Uint8Array(24),u32(3));
     var tkhd=box('tkhd',u32(7,0,0,1,0,duration,0,0),u16(0,0,0,0),matrix,u32(w*65536,h*65536));
-    // Track timescale makes each sample duration integral for any animation length.
-    var mdhd=box('mdhd',u32(0,0,0,1000*frames.length,duration*frames.length),u16(21956,0));
+    // Store the same per-frame delays as GIF in milliseconds.
+    var timing=[];
+    timeline.forEach(function (frame) { timing.push(1,frame.delay); });
+    var mdhd=box('mdhd',u32(0,0,0,1000,duration),u16(21956,0));
     var hdlr=box('hdlr',u32(0,0),text('vide'),new Uint8Array(13));
     var avcc=box('avcC',new Uint8Array([1,66,192,31,255,225]),u16(params[0].length),params[0],
       new Uint8Array([1]),u16(params[1].length),params[1]);
     var avc1=box('avc1',new Uint8Array(6),u16(1),new Uint8Array(16),u16(w,h),
       u32(4718592,4718592,0),u16(1),new Uint8Array(32),u16(24,65535),avcc);
-    var stbl=box('stbl',box('stsd',zero,u32(1),avc1),box('stts',u32(0,1,frames.length,duration)),
+    var stbl=box('stbl',box('stsd',zero,u32(1),avc1),box('stts',u32(0,frames.length),words(timing,4)),
       box('stsc',u32(0,1,1,frames.length,1)),box('stsz',u32(0,0,frames.length),words(sizes,4)),
       box('stss',u32(0,1,1)),box('stco',u32(0,1,ftyp.size+8)));
     var dinf=box('dinf',box('dref',u32(0,1),box('url ',u32(1))));
@@ -137,11 +139,11 @@
   }
   window.encodeCompatVideo=async function (animation,active,progress) {
     var w=animation.canvas.width,h=animation.canvas.height;
-    var count=Math.ceil(animation.duration/100),frames=[], previous=null, total=0;
+    var count=animation.frames.length,frames=[], previous=null, total=0;
     for (var i=0;i<count;i++) {
       await new Promise(function (resolve) { setTimeout(resolve,0); });
       if (!active()) throw new Error('已取消生成视频');
-      animation.render(i/Math.max(1,count-1));
+      animation.render(animation.frames[i].progress);
       var pixels=animation.ctx.getImageData(0,0,w,h).data;
       var current=new Uint32Array(pixels.buffer,pixels.byteOffset,w*h);
       var frame=sample(pixels,current,previous,w,h,i);
@@ -155,6 +157,6 @@
       previous=current;
       progress(Math.round(100*(i+1)/count));
     }
-    return movie(frames,w,h,animation.duration,parameters(w,h),animation.music);
+    return movie(frames,w,h,animation.duration,parameters(w,h),animation.music,animation.frames);
   };
 })();

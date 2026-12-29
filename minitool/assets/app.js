@@ -3122,13 +3122,10 @@
   var exportBlobUrl = '';
   var exportGeneration = 0;
   var publishVideo = $('publishVideo'), exportStatus = $('exportStatus');
-  var cancelRecording = null;
 
   function closeExportModal() {
     exportGeneration++;
     publishVideo.disabled = !saveBtn.hidden && $('playAnimation').disabled;
-    if (cancelRecording) cancelRecording();
-    cancelRecording = null;
     saveAlbumBtn.hidden = false;
     saveAlbumBtn.parentNode.classList.remove('video-actions');
     exportStatus.textContent = '';
@@ -3538,7 +3535,17 @@
         scheduleMusicGlyphs(glyphRun,items,accents,stickerDuration,drumBeat);
       }
     }
-    return {canvas:frame,ctx:g,duration:duration,music:music && music.audio,stickerDuration:stickerDuration,render:function (progress) {
+    // GIF stores centiseconds. Keep audio unchanged and round only the visual endpoint.
+    duration = Math.round(duration / 10) * 10;
+    if (textDuration) textDuration = duration - stickerDuration;
+    var frames = [];
+    for (var startMs = 0; startMs < duration; startMs += 100) {
+      var remaining = duration - startMs;
+      var last = remaining < 150;
+      frames.push({delay:last ? remaining : 100, progress:last ? 1 : startMs / duration});
+      if (last) break;
+    }
+    return {canvas:frame,ctx:g,frames:frames,duration:duration,music:music && music.audio,stickerDuration:stickerDuration,render:function (progress) {
       var elapsed = Math.max(0, Math.min(1, progress)) * duration;
       var textProgress = textDuration ? Math.max(0,Math.min(1,(elapsed-stickerDuration)/textDuration)) : 1;
       var beatAge;
@@ -3661,54 +3668,6 @@
     previewAnimation(true);
   });
 
-  async function recordVideo(animation, mime) {
-    var audio, source, destination;
-    try {
-    if (animation.music) {
-      audio = new (window.AudioContext || window.webkitAudioContext)();
-      await audio.resume();
-      var bytes = Uint8Array.from(atob(animation.music),function (c) { return c.charCodeAt(0); });
-      source = audio.createBufferSource();
-      source.buffer = await audio.decodeAudioData(bytes.buffer);
-      destination = audio.createMediaStreamDestination();
-      source.connect(destination);
-    }
-    return await new Promise(function (resolve,reject) {
-      var stream = animation.canvas.captureStream(30), recorder, chunks = [], timer = 0;
-      if (destination) stream.addTrack(destination.stream.getAudioTracks()[0]);
-      function finish(error) {
-        clearTimeout(timer);
-        cancelRecording = null;
-        if (recorder) {
-          recorder.onstop = recorder.onerror = recorder.ondataavailable = null;
-          if (recorder.state !== 'inactive') recorder.stop();
-        }
-        stream.getTracks().forEach(function (track) { track.stop(); });
-        if (error || !chunks.length) reject(error || new Error('没有生成视频帧'));
-        else resolve(new Blob(chunks,{type:'video/mp4'}));
-      }
-      try {
-        recorder = new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3000000});
-        recorder.ondataavailable = function (event) { if (event.data.size) chunks.push(event.data); };
-        recorder.onerror = function () { finish(new Error('视频编码失败')); };
-        recorder.onstop = function () { finish(); };
-        cancelRecording = function () { finish(new Error('已返回编辑')); };
-        recorder.start();
-        if (source) source.start();
-        var start = performance.now();
-        function tick() {
-          try {
-            var progress = Math.min(1,(performance.now()-start)/animation.duration);
-            animation.render(progress);
-            if (progress < 1) timer = setTimeout(tick,1000/30);
-            else recorder.stop();
-          } catch (err) { finish(err); }
-        }
-        tick();
-      } catch (err) { finish(err); }
-    });
-    } finally { if (audio) audio.close().catch(function () {}); }
-  }
   publishVideo.onclick = function () {
     draw(false);
     closeExportModal();
@@ -3752,25 +3711,16 @@
   });
 
   async function videoData(generation) {
-    var mime = window.MediaRecorder && MediaRecorder.isTypeSupported && canvas.captureStream &&
-      ['video/mp4;codecs=avc1','video/mp4'].filter(function (type) { return MediaRecorder.isTypeSupported(type); })[0];
-
-      bodyStatus.textContent = '正在生成视频，请保持页面打开…';
+      var active = function () { return generation === exportGeneration; };
+      var report = function (percent) {
+        if (active()) bodyStatus.textContent = '正在生成视频 ' + percent + '%';
+      };
       var video;
-      if (mime && !selectedMusic()) {
-        try { video = await recordVideo(createAnimation('video'),mime); }
-        catch (err) { if (generation !== exportGeneration) return; }
-      }
-      if (!video) {
-        var active = function () {
-          return generation === exportGeneration;
-        };
-        var report = function (percent) { if (!active()) return; bodyStatus.textContent = '正在生成兼容视频 ' + percent + '%'; };
-        try { video = await window.encodeCompatVideo(createAnimation('compatVideo'),active,report); }
-        catch (err) {
-          if (!err.videoBudget || !active()) throw err;
-          video = await window.encodeCompatVideo(createAnimation('compactVideo'),active,report);
-        }
+      bodyStatus.textContent = '正在生成视频，请保持页面打开…';
+      try { video = await window.encodeCompatVideo(createAnimation('compatVideo'),active,report); }
+      catch (err) {
+        if (!err.videoBudget || !active()) throw err;
+        video = await window.encodeCompatVideo(createAnimation('compactVideo'),active,report);
       }
       if (generation !== exportGeneration) return;
       var data = await new Promise(function (resolve,reject) {
@@ -3785,13 +3735,13 @@
 
   async function gifData(generation) {
     var animation = createAnimation('gif'), w = animation.canvas.width, h = animation.canvas.height;
-    var encoder = window.gifenc.GIFEncoder(), count = Math.ceil(animation.duration/100);
+    var encoder = window.gifenc.GIFEncoder(), count = animation.frames.length;
     for (var i=0; i<count; i++) {
       if (generation !== exportGeneration) return;
-      animation.render(i/Math.max(1,count-1));
+      animation.render(animation.frames[i].progress);
       var pixels = animation.ctx.getImageData(0,0,w,h).data;
       var palette = window.gifenc.quantize(pixels,256);
-      encoder.writeFrame(window.gifenc.applyPalette(pixels,palette),w,h,{palette:palette,delay:100,repeat:0});
+      encoder.writeFrame(window.gifenc.applyPalette(pixels,palette),w,h,{palette:palette,delay:animation.frames[i].delay,repeat:0});
       bodyStatus.textContent = '正在生成 GIF ' + Math.round((i+1)*100/count) + '%';
       await new Promise(function (resolve) { setTimeout(resolve,0); });
     }

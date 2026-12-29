@@ -58,8 +58,8 @@ publishVideo.onclick = async function () {
       },'image/jpeg',.95);
     });
     if (!active()) return;
-    var frames=Math.ceil(animation.duration/100);
-    var timestamp=Math.round(animation.duration*1000*(frames-1)/frames);
+    var frames=animation.frames.length;
+    var timestamp=(animation.duration-animation.frames[frames-1].delay)*1000;
     var url=URL.createObjectURL(motionPhoto(jpeg,video,timestamp,frames-1));
     var link=document.createElement('a');
     link.href=url;
