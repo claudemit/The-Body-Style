@@ -88,7 +88,7 @@
   var stageEl = $('stage');
   function updateStageAspect() {
     if (!stageEl) return;
-    var isPortrait = !!(photo && photo.naturalHeight > photo.naturalWidth);
+    var isPortrait = !!(photo && photoHeight(photo) > photoWidth(photo));
     stageEl.classList.toggle('is-portrait', isPortrait);
   }
 
@@ -1075,7 +1075,7 @@
   function getPhotoEnv(srcImg) {
     if (!srcImg) return null;
     var key = [
-      photo ? (photo.src || photo.naturalWidth) : 0,
+      photo ? (photo.src || photoWidth(photo)) : 0,
       $('ev').value,
       $('hue').value,
       selectedFilm()
@@ -2524,8 +2524,8 @@
   function photoBase(exporting) {
     var maxEdge = exporting ? 3072 : 1400;
     var maxPixels = exporting ? 11000000 : 2000000;
-    var dims = safePhotoDims(photo.naturalWidth, photo.naturalHeight, maxEdge, maxPixels);
-    if (dims.w === photo.naturalWidth && dims.h === photo.naturalHeight) return photo;
+    var dims = safePhotoDims(photoWidth(photo), photoHeight(photo), maxEdge, maxPixels);
+    if (dims.w === photoWidth(photo) && dims.h === photoHeight(photo)) return photo;
     var slot = exporting ? exportSource : previewSource;
     if (slot && slot.image === photo && slot.w === dims.w && slot.h === dims.h) return slot.canvas;
     var c = document.createElement('canvas');
@@ -2765,8 +2765,8 @@
     var envSrc = null;
     if (photo) {
       var pDims = exporting
-        ? safePhotoDims(photo.naturalWidth, photo.naturalHeight, 3072, 11000000)
-        : safePhotoDims(photo.naturalWidth, photo.naturalHeight, 1600, 2600000);
+        ? safePhotoDims(photoWidth(photo), photoHeight(photo), 3072, 11000000)
+        : safePhotoDims(photoWidth(photo), photoHeight(photo), 1600, 2600000);
       if (canvas.width !== pDims.w || canvas.height !== pDims.h) {
         canvas.width = pDims.w; canvas.height = pDims.h;
       }
@@ -2815,6 +2815,104 @@
   }
 
   // Chrome 61 compatible image loader (works with or without image.decode)
+  var uploadEdge = 3072;
+  var pendingDecode = Promise.resolve();
+  function photoWidth(source) { return source.naturalWidth || source.width; }
+  function photoHeight(source) { return source.naturalHeight || source.height; }
+
+  function releasePhoto(source) {
+    if (!source) return;
+    if (typeof source.close === 'function') source.close();
+    else if (source.tagName === 'CANVAS') source.width = source.height = 0;
+    else if (source.removeAttribute) source.removeAttribute('src');
+  }
+
+  // Only inspect a bounded header. Unknown formats still use the browser image loader.
+  function readPhotoSize(bytes) {
+    var v = new DataView(bytes), n = v.byteLength;
+    if (n < 24) return null;
+    if (v.getUint32(0) === 0x89504e47 && v.getUint32(12) === 0x49484452) {
+      return [v.getUint32(16),v.getUint32(20)];
+    }
+    if (v.getUint32(0) === 0x52494646 && v.getUint32(8) === 0x57454250 && n >= 30) {
+      var type = v.getUint32(12);
+      if (type === 0x56503858) return [1+(v.getUint32(24,true)&0xffffff),1+(v.getUint32(26,true)>>>8)];
+      if (type === 0x56503820) return [v.getUint16(26,true)&16383,v.getUint16(28,true)&16383];
+      if (type === 0x5650384c) {
+        var packed = v.getUint32(21,true);
+        return [1+(packed&16383),1+((packed>>>14)&16383)];
+      }
+    }
+    if (v.getUint16(0) !== 0xffd8) return null;
+    var pos = 2;
+    while (pos+9 <= n && v.getUint8(pos) === 255) {
+      var marker = v.getUint8(pos+1);
+      if (marker === 255) { pos++; continue; }
+      if (marker === 0xda || marker === 0xd9) break;
+      var len = v.getUint16(pos+2);
+      if (len < 2) break;
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return [v.getUint16(pos+7),v.getUint16(pos+5)];
+      }
+      pos += 2+len;
+    }
+    return null;
+  }
+
+  async function decodePhoto(file,version) {
+    if (version !== uploadVersion) return null;
+    if (typeof window.createImageBitmap === 'function') {
+      var bitmap;
+      try {
+        var header = await new Promise(function (resolve,reject) {
+          var reader = new FileReader();
+          reader.onload = function () { resolve(reader.result); };
+          reader.onerror = reject;
+          reader.readAsArrayBuffer(file.slice(0,256*1024));
+        });
+        if (version !== uploadVersion) return null;
+        var size = readPhotoSize(header);
+        if (size && Math.max(size[0],size[1]) > uploadEdge) {
+          // Request one axis so EXIF rotation cannot distort the aspect ratio.
+          var options = {resizeQuality:'high'};
+          options[size[0] >= size[1] ? 'resizeWidth' : 'resizeHeight'] = uploadEdge;
+          bitmap = await window.createImageBitmap(file,options);
+          if (Math.max(bitmap.width,bitmap.height) === uploadEdge) return bitmap;
+        }
+      } catch (err) {
+        // Older WebViews may reject resize options or the file format.
+      }
+    }
+    // If resize was ignored, reuse the decoded bitmap instead of decoding a second time.
+    var original = bitmap, url;
+    try {
+      if (version !== uploadVersion) return null;
+      if (!original) {
+        url = URL.createObjectURL(file);
+        original = await loadImageFromUrl(url);
+      }
+      if (version !== uploadVersion) return null;
+      var w = photoWidth(original), h = photoHeight(original);
+      if (Math.max(w,h) <= uploadEdge) {
+        var small = original;
+        original = null;
+        return small;
+      }
+      var dims = safePhotoDims(w,h,uploadEdge,uploadEdge*uploadEdge);
+      var reduced = document.createElement('canvas');
+      reduced.width = dims.w;
+      reduced.height = dims.h;
+      var context = reduced.getContext('2d');
+      if (!context) throw new Error('Canvas 内存不足');
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(original,0,0,dims.w,dims.h);
+      return reduced;
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+      releasePhoto(original);
+    }
+  }
+
   function loadImageFromUrl(url) {
     return new Promise(function (resolve, reject) {
       var img = new Image();
@@ -2830,11 +2928,15 @@
     var previewAfterUpload = document.body.getAttribute('data-tool') === 'animation';
     fileStatus.textContent = '';
     var version = ++uploadVersion;
-    var url = URL.createObjectURL(file);
     try {
-      var image = await loadImageFromUrl(url);
-      if (version !== uploadVersion) return;
+      // Serialize rapid selections so two full-size decodes cannot overlap.
+      var task = pendingDecode.then(function () { return decodePhoto(file,version); });
+      pendingDecode = task.then(function () {},function () {});
+      var image = await task;
+      if (version !== uploadVersion) { releasePhoto(image); return; }
+      var oldPhoto = photo;
       photo = image;
+      releasePhoto(oldPhoto);
       updateStageAspect();
       processedPhoto = null;
       previewSource = null;
@@ -2852,7 +2954,6 @@
     } catch (err) {
       if (version === uploadVersion) fileStatus.textContent = '无法读取此图片，请尝试 JPG、PNG 或 WebP。';
     } finally {
-      URL.revokeObjectURL(url);
       if (version === uploadVersion) e.target.value = '';
     }
   });
@@ -3183,10 +3284,10 @@
     return /auth|deny|denied|permission|unauthorized|reject|权限/i.test(msg);
   }
 
-  function renderStill() {
+  function renderStill(maxEdge) {
     var out = document.createElement('canvas');
     if (photo) {
-      var outDims = safePhotoDims(photo.naturalWidth, photo.naturalHeight, 3072, 11000000);
+      var outDims = safePhotoDims(photoWidth(photo), photoHeight(photo), maxEdge || 3072, 11000000);
       out.width = outDims.w;
       out.height = outDims.h;
     } else {
@@ -3194,11 +3295,12 @@
       out.height = 700;
     }
     var og = out.getContext('2d');
+    if (!og) throw new Error('Canvas 内存不足');
     og.imageSmoothingEnabled = true;
     og.imageSmoothingQuality = 'high';
     var expEnvSrc = null;
     if (photo) {
-      expEnvSrc = adjustedPhoto(true);
+      expEnvSrc = adjustedPhoto(!maxEdge || maxEdge > 1400);
       og.drawImage(expEnvSrc, 0, 0, out.width, out.height);
     } else {
       var bg = og.createLinearGradient(0, 0, out.width, out.height);
@@ -3438,25 +3540,63 @@
     });
   }
 
-  function createAnimation(exporting) {
-    var frame = document.createElement('canvas');
-    var sourceW = photo ? photo.naturalWidth : canvas.width;
-    var sourceH = photo ? photo.naturalHeight : canvas.height;
-    var dims = exporting === 'gif' ? safePhotoDims(sourceW,sourceH,540,260000) :
-      exporting === 'compactVideo' ? safePhotoDims(sourceW,sourceH,854,409920) :
-      exporting === 'compatVideo' ? safePhotoDims(sourceW,sourceH,1280,921600) :
-      exporting === 'video' ? safePhotoDims(sourceW,sourceH,1280,921600) :
-      exporting ? safePhotoDims(sourceW,sourceH,1920,2073600) :
-      safePhotoDims(sourceW,sourceH,480,480*480);
-    if (exporting === 'video' || exporting === 'compatVideo' || exporting === 'compactVideo') {
+  // [long edge, pixel ceiling, encoded MiB budget]. Never enlarge the source.
+  var videoSizes = [[2560,3686400,24],[1920,2073600,18],[1280,921600,12]];
+  var gifSizes = [[1440,2073600,16],[1080,1166400,12],[720,518400,12]];
+  function animationSize(profile, gif) {
+    var dims = safePhotoDims(photo ? photoWidth(photo) : canvas.width,
+      photo ? photoHeight(photo) : canvas.height,profile[0],profile[1]);
+    if (!gif) {
       dims.w = Math.max(2,2*Math.floor(dims.w/2));
       dims.h = Math.max(2,2*Math.floor(dims.h/2));
     }
+    return dims;
+  }
+
+  function canReduceSize(err) {
+    return err && (err.videoBudget || err instanceof RangeError ||
+      /memory|allocat|quota|too large|too big|size limit|canvas|内存|过大|超限|超出限制/i.test(
+        [err.name,err.message,err.errMsg].join(' ')));
+  }
+
+  async function exportAnimation(gif,active,report,consume) {
+    var profiles = gif ? gifSizes : videoSizes, previous;
+    for (var i=0; i<profiles.length && active(); i++) {
+      var profile = profiles[i], dims = animationSize(profile,gif);
+      var size = dims.w + '×' + dims.h;
+      if (size === previous) continue;
+      previous = size;
+      var animation = null;
+      try {
+        var progress = function (percent) { if (active()) report(size,percent); };
+        progress(0);
+        await new Promise(function (resolve) { setTimeout(resolve,0); });
+        if (!active()) return;
+        animation = createAnimation(profile,gif);
+        var blob = gif ? await encodeGif(animation,active,progress) :
+          await window.encodeCompatVideo(animation,active,progress);
+        if (!active()) return;
+        return await consume(blob,animation);
+      } catch (err) {
+        if (!active()) return;
+        if (!canReduceSize(err)) throw err;
+      } finally {
+        if (animation) animation.release();
+      }
+    }
+    if (active()) throw new Error(saveBtn.hidden ? '请清理手机内存后重试。' : '请释放电脑内存后重试。');
+  }
+
+  function createAnimation(profile,gif) {
+    var frame = document.createElement('canvas');
+    var dims = animationSize(profile || [480,480*480],gif || !profile);
     var w = frame.width = dims.w, h = frame.height = dims.h;
     var g = frame.getContext('2d',{willReadFrequently:true});
     var back = document.createElement('canvas');
     back.width = w; back.height = h;
-    var bg = back.getContext('2d'), src = photo && adjustedPhoto(exporting === true);
+    var bg = back.getContext('2d');
+    if (!g || !bg) throw new Error('Canvas 内存不足');
+    var src = photo && adjustedPhoto(!!profile && Math.max(w,h)>1400);
     if (src) bg.drawImage(src,0,0,w,h);
     else {
       var gradient = bg.createLinearGradient(0,0,w,h);
@@ -3545,7 +3685,9 @@
       frames.push({delay:last ? remaining : 100, progress:last ? 1 : startMs / duration});
       if (last) break;
     }
-    return {canvas:frame,ctx:g,frames:frames,duration:duration,music:music && music.audio,stickerDuration:stickerDuration,render:function (progress) {
+    return {canvas:frame,ctx:g,frames:frames,duration:duration,
+      byteLimit:profile && profile[2]*1024*1024,
+      release:function () { frame.width = back.width = 0; },music:music && music.audio,stickerDuration:stickerDuration,render:function (progress) {
       var elapsed = Math.max(0, Math.min(1, progress)) * duration;
       var textProgress = textDuration ? Math.max(0,Math.min(1,(elapsed-stickerDuration)/textDuration)) : 1;
       var beatAge;
@@ -3668,6 +3810,33 @@
     previewAnimation(true);
   });
 
+  async function encodeGif(animation,active,progress) {
+    var w = animation.canvas.width, h = animation.canvas.height;
+    var encoder = window.gifenc.GIFEncoder(), count = animation.frames.length, previous;
+    for (var i=0; i<count; i++) {
+      if (!active()) return;
+      animation.render(animation.frames[i].progress);
+      var pixels = animation.ctx.getImageData(0,0,w,h).data;
+      var current = new Uint32Array(pixels.buffer,pixels.byteOffset,w*h);
+      // Reserve one transparent index after the first frame. Disposal 1 retains the background.
+      var palette = window.gifenc.quantize(pixels,previous ? 255 : 256);
+      var indices = window.gifenc.applyPalette(pixels,palette);
+      var clear = previous ? palette.length : 0;
+      if (previous) {
+        palette.push([0,0,0]);
+        for (var k=0;k<current.length;k++) if (current[k] === previous[k]) indices[k] = clear;
+      }
+      encoder.writeFrame(indices,w,h,{palette:palette,delay:animation.frames[i].delay,
+        repeat:0,dispose:1,transparent:!!previous,transparentIndex:clear});
+      if (encoder.bytesView().length > animation.byteLimit) throw new Error('GIF 文件过大');
+      previous = current;
+      progress(Math.round((i+1)*100/count));
+      await new Promise(function (resolve) { setTimeout(resolve,0); });
+    }
+    encoder.finish();
+    return new Blob([encoder.bytesView()],{type:'image/gif'});
+  }
+
   publishVideo.onclick = function () {
     draw(false);
     closeExportModal();
@@ -3710,50 +3879,6 @@
     if (!sheet.hidden && e.key === 'Escape') dismissBody();
   });
 
-  async function videoData(generation) {
-      var active = function () { return generation === exportGeneration; };
-      var report = function (percent) {
-        if (active()) bodyStatus.textContent = '正在生成视频 ' + percent + '%';
-      };
-      var video;
-      bodyStatus.textContent = '正在生成视频，请保持页面打开…';
-      try { video = await window.encodeCompatVideo(createAnimation('compatVideo'),active,report); }
-      catch (err) {
-        if (!err.videoBudget || !active()) throw err;
-        video = await window.encodeCompatVideo(createAnimation('compactVideo'),active,report);
-      }
-      if (generation !== exportGeneration) return;
-      var data = await new Promise(function (resolve,reject) {
-        var reader = new FileReader();
-        reader.onload = function () { resolve(reader.result); };
-        reader.onerror = function () { reject(new Error('读取视频失败')); };
-        reader.readAsDataURL(video);
-      });
-      if (generation !== exportGeneration) return;
-      return data;
-  }
-
-  async function gifData(generation) {
-    var animation = createAnimation('gif'), w = animation.canvas.width, h = animation.canvas.height;
-    var encoder = window.gifenc.GIFEncoder(), count = animation.frames.length;
-    for (var i=0; i<count; i++) {
-      if (generation !== exportGeneration) return;
-      animation.render(animation.frames[i].progress);
-      var pixels = animation.ctx.getImageData(0,0,w,h).data;
-      var palette = window.gifenc.quantize(pixels,256);
-      encoder.writeFrame(window.gifenc.applyPalette(pixels,palette),w,h,{palette:palette,delay:animation.frames[i].delay,repeat:0});
-      bodyStatus.textContent = '正在生成 GIF ' + Math.round((i+1)*100/count) + '%';
-      await new Promise(function (resolve) { setTimeout(resolve,0); });
-    }
-    encoder.finish();
-    return new Promise(function (resolve,reject) {
-      var reader = new FileReader();
-      reader.onload = function () { resolve(reader.result); };
-      reader.onerror = function () { reject(new Error('读取 GIF 失败')); };
-      reader.readAsDataURL(new Blob([encoder.bytes()],{type:'image/gif'}));
-    });
-  }
-
   async function sendBody(post) {
     var mt = window.xhs && window.xhs.miniTool, generation = exportGeneration;
     var kind = format, live = kind === 'livePhoto', movie = live || kind === 'video';
@@ -3772,13 +3897,35 @@
     bodyStatus.textContent = '正在生成作品…';
     try {
       var path, cover;
-      if (movie) path = await temp(await videoData(generation));
-      if (generation !== exportGeneration) return;
-      if (kind === 'gif') path = await temp(await gifData(generation));
+      if (movie || kind === 'gif') {
+        path = await exportAnimation(!movie,function () { return generation === exportGeneration; },
+          function (size,percent) {
+            bodyStatus.textContent = '正在生成' + (movie ? '视频 ' : ' GIF ') + size + ' · ' + percent + '%';
+          },async function (blob) {
+            var data = await new Promise(function (resolve,reject) {
+              var reader = new FileReader();
+              reader.onload = function () { resolve(reader.result); };
+              reader.onerror = function () { reject(reader.error || new Error('读取文件失败')); };
+              reader.readAsDataURL(blob);
+            });
+            return temp(data);
+          });
+        if (generation !== exportGeneration) return;
+      }
       if (live || kind === 'image') {
-        var still = renderStill();
-        try { cover = await temp(encodeCanvasSafe(still,true,0.94,live ? 1280 : 0)); }
-        finally { still.width = still.height = 0; }
+        var edges = live ? [3072,2048,1280] : [3072,2048];
+        for (var i=0; i<edges.length && generation === exportGeneration; i++) {
+          var still = null;
+          try {
+            still = renderStill(edges[i]);
+            cover = await temp(encodeCanvasSafe(still,true,0.94,0));
+            break;
+          } catch (err) {
+            if (!canReduceSize(err) || i === edges.length-1) throw err;
+          } finally {
+            if (still) still.width = still.height = 0;
+          }
+        }
         if (!live) path = cover;
       }
       if (generation !== exportGeneration) return;

@@ -44,7 +44,7 @@
   }
   function parameters(w,h) {
     var s=bits(), p=bits(), cols=Math.ceil(w/16), rows=Math.ceil(h/16);
-    s.write(66,8); s.write(192,8); s.write(31,8); s.ue(0);
+    s.write(66,8); s.write(192,8); s.write(cols*rows>8192 ? 50 : cols*rows>3600 ? 40 : 31,8); s.ue(0);
     s.ue(0); s.ue(2); s.ue(1); s.write(0,1);
     s.ue(cols-1); s.ue(rows-1); s.write(1,1); s.write(1,1);
     s.write(1,1); s.ue(0); s.ue((cols*16-w)/2); s.ue(0); s.ue((rows*16-h)/2);
@@ -123,7 +123,7 @@
     timeline.forEach(function (frame) { timing.push(1,frame.delay); });
     var mdhd=box('mdhd',u32(0,0,0,1000,duration),u16(21956,0));
     var hdlr=box('hdlr',u32(0,0),text('vide'),new Uint8Array(13));
-    var avcc=box('avcC',new Uint8Array([1,66,192,31,255,225]),u16(params[0].length),params[0],
+    var avcc=box('avcC',new Uint8Array([1,66,192,params[0][3],255,225]),u16(params[0].length),params[0],
       new Uint8Array([1]),u16(params[1].length),params[1]);
     var avc1=box('avc1',new Uint8Array(6),u16(1),new Uint8Array(16),u16(w,h),
       u32(4718592,4718592,0),u16(1),new Uint8Array(32),u16(24,65535),avcc);
@@ -148,7 +148,7 @@
       var current=new Uint32Array(pixels.buffer,pixels.byteOffset,w*h);
       var frame=sample(pixels,current,previous,w,h,i);
       total+=frame.size;
-      if (total>12*1024*1024) {
+      if (total>animation.byteLimit) {
         var error=new Error('视频数据量超过兼容模式预算');
         error.videoBudget=true;
         throw error;

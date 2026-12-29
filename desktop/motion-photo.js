@@ -41,34 +41,28 @@ publishVideo.onclick = async function () {
   publishVideo.disabled = true;
   $('closeExport').focus();
   try {
-    var animation=createAnimation('video');
-    var progress=function (percent) { exportStatus.textContent='正在生成实况图 '+percent+'%'; };
-    var video;
-    try { video=await window.encodeCompatVideo(animation,active,progress); }
-    catch (err) {
-      if (!err.videoBudget || !active()) throw err;
-      animation=createAnimation('compactVideo');
-      video=await window.encodeCompatVideo(animation,active,progress);
-    }
-    if (!active()) return;
-    // The encoder leaves the exact last video frame on the canvas.
-    var jpeg=await new Promise(function (resolve,reject) {
-      animation.canvas.toBlob(function (blob) {
-        if (blob) resolve(blob); else reject(new Error('生成封面失败'));
-      },'image/jpeg',.95);
+    await exportAnimation(false,active,function (size,percent) {
+      exportStatus.textContent='正在生成实况图 '+size+' · '+percent+'%';
+    },async function (video,animation) {
+      // The encoder leaves the exact last video frame on the canvas.
+      var jpeg=await new Promise(function (resolve,reject) {
+        animation.canvas.toBlob(function (blob) {
+          if (blob) resolve(blob); else reject(new Error('生成封面失败'));
+        },'image/jpeg',.95);
+      });
+      if (!active()) return;
+      var frames=animation.frames.length;
+      var timestamp=(animation.duration-animation.frames[frames-1].delay)*1000;
+      var url=URL.createObjectURL(motionPhoto(jpeg,video,timestamp,frames-1));
+      var link=document.createElement('a');
+      link.href=url;
+      link.download='TheBodyStyle_'+Date.now()+'_MP.jpg';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); },60000);
+      closeExportModal();
     });
-    if (!active()) return;
-    var frames=animation.frames.length;
-    var timestamp=(animation.duration-animation.frames[frames-1].delay)*1000;
-    var url=URL.createObjectURL(motionPhoto(jpeg,video,timestamp,frames-1));
-    var link=document.createElement('a');
-    link.href=url;
-    link.download='TheBodyStyle_'+Date.now()+'_MP.jpg';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); },60000);
-    closeExportModal();
   } catch (err) {
     if (active()) exportStatus.textContent='实况图导出失败：'+err.message;
   } finally {
